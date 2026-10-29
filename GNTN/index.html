@@ -16,18 +16,22 @@
         top: 0;
         z-index: 10;
         display: flex;
-        flex-wrap: wrap;
-        gap: 8px 20px;
-        align-items: center;
+        flex-direction: column;
+        gap: 6px;
         padding: 8px 12px;
         background: #111;
         border-bottom: 1px solid #333;
       }
-      .bench span {
+      .bench > div {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
         align-items: center;
+      }
+      .bench b {
+        min-width: 72px;
+        color: #888;
+        font-weight: normal;
       }
       .bench input,
       .bench select,
@@ -42,12 +46,15 @@
       .bench button {
         cursor: pointer;
       }
+      #route {
+        color: #8cf;
+      }
       #who {
         color: #8c8;
       }
       #log {
         margin: 0;
-        max-height: 160px;
+        max-height: 180px;
         overflow: auto;
         padding: 6px 12px;
         background: #0b0b0b;
@@ -59,61 +66,110 @@
       #log .warn {
         color: #e9b04a;
       }
+      #page > p {
+        padding: 24px;
+      }
+      .modal:not([hidden]) {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.6);
+      }
+      .modal > div {
+        max-width: 420px;
+        padding: 16px;
+        background: #1b1b1b;
+        border: 1px solid #444;
+        border-radius: 8px;
+      }
+      .modal button {
+        font: inherit;
+        margin-right: 6px;
+        padding: 4px 10px;
+      }
     </style>
   </head>
   <body>
     <div class="bench">
-      <span>
-        <select id="game">
-          <option>Vetrina</option>
-          <option>SuperEnalotto</option>
-          <option>SiVinceTutto</option>
-          <option>Eurojackpot</option>
-          <option>Wfl</option>
-          <option>VinciCasa</option>
-          <option>PlayYourDate</option>
-        </select>
-        <input id="section" value="HomePage" size="14" title="costante della sezione" />
-        <select id="background">
-          <option value="">scuro</option>
-          <option value="light">chiaro</option>
-        </select>
-      </span>
-      <span>
+      <div>
+        <b>Pagina</b>
+        <select id="pageSel"></select>
+        <select id="sectionSel" title="?sezione="></select>
+        <button id="back" title="indietro">◀</button>
+        <button id="forward" title="avanti">▶</button>
+        <code id="route"></code>
+      </div>
+      <div>
+        <b>Giocatore</b>
         <input id="account" placeholder="accountCode" size="10" />
         <input id="token" placeholder="token" size="14" />
-        <button id="login">Login finto</button>
+        <button id="login">Login</button>
         <button id="logout">Logout</button>
         <span id="who">sloggato</span>
-      </span>
-      <span>
-        <button id="leave">Esci dalla pagina</button>
-        <button id="enter">Rientra / applica</button>
-      </span>
+      </div>
+      <div>
+        <b>Simula</b>
+        <input id="navValue" value="/SuperEnalotto?sezione=Estrazioni" size="34" />
+        <button id="navSend">navigation-vetr</button>
+        <button id="op13">login richiesto (13)</button>
+        <button id="away">pagina senza vetrina</button>
+        <label><input type="checkbox" id="reinject" /> InjectScript riesegue gli script a ogni pagina</label>
+      </div>
     </div>
     <pre id="log"></pre>
     <main id="page"></main>
+    <div id="modal" class="modal" hidden>
+      <div>
+        <p>
+          Modale di login finta (<code>?modal=login</code>). Chiudendosi riscrive tutta la query, come
+          la piattaforma: <code>?sezione=</code> deve tornare da sola.
+        </p>
+        <button id="modalLogin">Accedi</button>
+        <button id="modalClose">Chiudi</button>
+      </div>
+    </div>
 
     <script>
       /*
-       * Banco di prova del blocco CMS della Vetrina GNTN.
+       * Banco di prova della Vetrina GNTN.
        *
-       * cms-vetrina.html è l'unica fonte: qui lo si legge, se ne monta il
-       * contenitore e si fa quello che fa <InjectScript> sulla piattaforma,
-       * cioè caricare gli url e fare eval del contenuto. Il contenuto passa
-       * con gli a capo collassati, come può arrivare dal template Vue, e
-       * l'eval parte prima che lo script della vetrina sia arrivato, così
-       * l'attesa del blocco lavora davvero. $olab è finto: uno store da
-       * loggare a mano e un router che scrive nel log.
+       * Fa la parte della piattaforma: un $olab finto (lo store del giocatore
+       * e un router con push, replace, afterEach e currentRoute come Vue
+       * Router 4), le pagine del CMS (una per gioco, il cui path è il nome
+       * del gioco) e <InjectScript>, che carica gli url del modello
+       * cms-vetrina.html. L'url di gntn-vetrina.js sulla CDN è servito dalla
+       * copia locale.
+       *
+       * Il CMS monta la pagina nuova 50 ms dopo il cambio di route, come una
+       * pagina che arriva dalla rete, e la modale di login chiudendosi butta
+       * tutta la query: sono i due casi in cui il codice può sbagliare.
+       *
+       * La route sta nell'URL del banco (?route=…), quindi ricaricare è
+       * aprire un link diretto.
        *
        * Va aperta da serve_localhost.bat: da file:// il fetch non parte.
        */
       (() => {
-        const SRC = "cms-vetrina.html";
-        // Stessa regola del blocco: serve a vedere quali messaggi scarterebbe.
+        const TEMPLATE = "cms-vetrina.html";
+        const LOCAL_FILE = "gntn-vetrina.js?v=" + Date.now();
+        const GAMES = [
+          "Vetrina",
+          "SuperEnalotto",
+          "SiVinceTutto",
+          "Eurojackpot",
+          "Wfl",
+          "VinciCasa",
+          "PlayYourDate",
+          "SuperWinForLife",
+          "WinForItaliaTeam",
+        ];
+        // Stessa regola del codice: serve a vedere quali messaggi scarterebbe.
         const TRUSTED = /^https:\/\/([a-z0-9-]+\.)*(gntn-pgd\.it|sisal\.it)$/;
         const $ = (id) => document.getElementById(id);
-        let block = null;
+        let template = null;
         let lastMessage = null;
 
         function log(text, cls) {
@@ -129,6 +185,52 @@
           return s && s.length > 200 ? s.slice(0, 200) + "…" : s;
         }
 
+        /* ── il router finto ─────────────────────────────────────────── */
+
+        const hooks = [];
+        let current = null;
+
+        function resolve(to) {
+          let path, query;
+          if (typeof to === "string") {
+            const u = new URL(to, "http://banco" + (current ? current.path : "/"));
+            path = u.pathname;
+            query = Object.fromEntries(u.searchParams);
+          } else {
+            path = to.path || current.path;
+            query = { ...(to.query || {}) };
+          }
+          const qs = new URLSearchParams(query).toString();
+          return { path, query, fullPath: path + (qs ? "?" + qs : "") };
+        }
+
+        function navigate(to, replace) {
+          const from = current;
+          const next = resolve(to);
+          if (next.fullPath === from.fullPath) {
+            hooks.forEach((h) => h(next, from, { type: "duplicated" }));
+            return Promise.resolve();
+          }
+          current = next;
+          history[replace ? "replaceState" : "pushState"](null, "", "?route=" + encodeURIComponent(next.fullPath));
+          log(`router.${replace ? "replace" : "push"} ${next.fullPath}`);
+          arrived(from, next);
+          return Promise.resolve();
+        }
+
+        function arrived(from, to) {
+          hooks.forEach((h) => h(to, from));
+          showRoute();
+          if (to.path !== from.path) setTimeout(() => mountPage(to), 50);
+        }
+
+        window.addEventListener("popstate", () => {
+          const from = current;
+          current = resolve(new URLSearchParams(location.search).get("route") || "/");
+          log("popstate " + current.fullPath);
+          arrived(from, current);
+        });
+
         window.$olab = {
           user: {
             isAuthenticated: false,
@@ -138,7 +240,14 @@
             authInfo: null,
           },
           $router: {
-            push: (to) => log("$olab.$router.push " + short(to)),
+            currentRoute: {
+              get value() {
+                return current;
+              },
+            },
+            afterEach: (fn) => hooks.push(fn),
+            push: (to) => navigate(to, false),
+            replace: (to) => navigate(to, true),
           },
         };
 
@@ -148,88 +257,132 @@
           u.token = token || null;
           u.authInfo = token ? { account: { accountCode: account } } : null;
           $("who").textContent = token ? "loggato: " + account : "sloggato";
-          log(
-            token
-              ? `login finto ${account} / ${token}: la vetrina si riapre entro 2 s`
-              : "logout: la vetrina torna pubblica entro 2 s",
-          );
+          log(token ? `login ${account} / ${token}: la vetrina si riapre entro 2 s` : "logout: la vetrina torna pubblica entro 2 s");
         }
 
-        async function load() {
-          const res = await fetch(SRC, { cache: "no-store" });
+        /* ── pagine del CMS e InjectScript ───────────────────────────── */
+
+        async function loadTemplate() {
+          const res = await fetch(TEMPLATE, { cache: "no-store" });
           const doc = new DOMParser().parseFromString(await res.text(), "text/html");
           const inject = doc.querySelector("injectscript");
           const box = doc.getElementById("gntn-vet-container");
           if (!inject || !box) {
-            throw new Error(SRC + " senza <InjectScript> o senza #gntn-vet-container");
+            throw new Error(TEMPLATE + " senza <InjectScript> o senza #gntn-vet-container");
           }
-          return {
-            box,
-            urls: JSON.parse(inject.getAttribute(":url").replace(/'/g, '"')),
-            code: inject.textContent,
-          };
+          return { box, urls: JSON.parse(inject.getAttribute(":url").replace(/'/g, '"')) };
         }
 
-        function mount() {
-          const box = document.importNode(block.box, true);
-          box.setAttribute("data-gntn-game", $("game").value);
-          box.setAttribute("data-gntn-section", $("section").value);
-          if ($("background").value) {
-            box.setAttribute("data-gntn-background", $("background").value);
+        function mountPage(route) {
+          const game = route.path.slice(1);
+          if (!GAMES.includes(game)) {
+            const p = document.createElement("p");
+            p.textContent = "Pagina senza vetrina: " + route.path;
+            $("page").replaceChildren(p);
+            log("montata una pagina senza vetrina: " + route.path);
+            return;
           }
+          const box = document.importNode(template.box, true);
+          box.setAttribute("data-gntn-game", game);
           $("page").replaceChildren(box);
+          log("montata la pagina " + game);
+          inject();
+        }
 
-          // Uno script già in pagina non si ricarica: il rientro rifà solo l'eval.
-          for (const url of block.urls) {
-            if (document.querySelector(`script[src="${url}"]`)) continue;
+        // Non si sa ancora se il componente vero riesegue uno script già in
+        // pagina: la casella sceglie quale dei due comportamenti simulare.
+        function inject() {
+          for (const url of template.urls) {
+            const src = /\/gntn-vetrina\.js(\?|$)/.test(url) ? LOCAL_FILE : url;
+            if (!$("reinject").checked && document.querySelector(`script[src="${src}"]`)) continue;
             const s = document.createElement("script");
-            s.src = url;
-            s.onload = () => log("caricato " + url);
-            s.onerror = () => log("NON caricato " + url, "warn");
+            s.src = src;
+            s.onload = () => {
+              log("caricato " + src);
+              fillSections();
+            };
+            s.onerror = () => log("NON caricato " + src, "warn");
             document.head.appendChild(s);
           }
-          (0, eval)(block.code.replace(/\s+/g, " "));
-          log(`montato ${$("game").value}.${$("section").value}`);
         }
+
+        /* ── la barra ────────────────────────────────────────────────── */
+
+        function showRoute() {
+          $("route").textContent = current.fullPath;
+          $("modal").hidden = current.query.modal !== "login";
+          const game = current.path.slice(1);
+          if (GAMES.includes(game)) $("pageSel").value = game;
+          fillSections();
+        }
+
+        // Le sezioni di un gioco sono le costanti della libreria che valgono
+        // un path della vetrina, come le legge gntn-vetrina.js.
+        function fillSections() {
+          const game = current.path.slice(1);
+          const Game = window.VetrinaGNTN && GAMES.includes(game) ? window.VetrinaGNTN[game] : null;
+          const names = Game
+            ? Object.getOwnPropertyNames(Game).filter(
+                (k) => /^[A-Za-z]+$/.test(k) && typeof Game[k] === "string" && /^\/[^/]/.test(Game[k]),
+              )
+            : [];
+          const sel = $("sectionSel");
+          if (sel.dataset.game !== game || sel.options.length !== names.length) {
+            sel.replaceChildren(...names.map((name) => new Option(name, name)));
+            sel.dataset.game = game;
+          }
+          sel.value = current.query.sezione || "HomePage";
+          sel.disabled = !names.length;
+        }
+
+        $("pageSel").replaceChildren(...GAMES.map((game) => new Option(game, game)));
+        $("pageSel").onchange = (e) => navigate("/" + e.target.value);
+        $("sectionSel").onchange = (e) => navigate({ query: { ...current.query, sezione: e.target.value } });
+        $("back").onclick = () => history.back();
+        $("forward").onclick = () => history.forward();
+        $("login").onclick = () => setUser($("account").value || "ACC_TEST", $("token").value || "TOKEN_TEST");
+        $("logout").onclick = () => setUser(null, null);
+        $("navSend").onclick = () =>
+          window.postMessage(JSON.stringify({ code: "navigation-vetr", value: $("navValue").value }), location.origin);
+        $("op13").onclick = () => window.postMessage({ esito: "0", tipoOperazione: "13" }, location.origin);
+        $("away").onclick = () => navigate("/altra-pagina");
+        $("modalLogin").onclick = () => {
+          setUser($("account").value || "ACC_TEST", $("token").value || "TOKEN_TEST");
+          navigate({ query: {} });
+        };
+        $("modalClose").onclick = () => navigate({ query: {} });
+
+        /* ── che cosa succede ────────────────────────────────────────── */
 
         // Ogni showGameContent rifà l'iframe: il suo src dice con che cosa è partita.
         new MutationObserver((records) => {
           for (const r of records) {
-            if (r.type === "attributes" && r.target.tagName === "IFRAME") {
-              log("iframe src " + r.target.src);
-            }
             for (const n of r.addedNodes) {
-              if (n.tagName === "IFRAME") log("iframe aggiunto " + (n.src || "(src non ancora impostato)"));
+              if (n.tagName === "IFRAME") log("iframe " + n.src);
             }
           }
-        }).observe($("page"), { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+        }).observe($("page"), { childList: true, subtree: true });
 
         window.addEventListener("message", (e) => {
           const text = e.origin + " " + short(e.data);
           if (text === lastMessage) return;
           lastMessage = text;
           const ok = e.origin === location.origin || TRUSTED.test(e.origin);
-          log("message da " + text + (ok ? "" : "  ← il blocco lo IGNORA"), ok ? "" : "warn");
+          log("message da " + text + (ok ? "" : "  ← il codice lo IGNORA"), ok ? "" : "warn");
         });
 
-        $("login").onclick = () =>
-          setUser($("account").value || "ACC_TEST", $("token").value || "TOKEN_TEST");
-        $("logout").onclick = () => setUser(null, null);
-        $("leave").onclick = () => {
-          $("page").replaceChildren();
-          log("uscito dalla pagina: il timer del blocco si ferma da solo");
-        };
-        $("enter").onclick = () => block && mount();
-
-        load()
-          .then((b) => {
-            block = b;
-            $("game").value = b.box.getAttribute("data-gntn-game") || "Vetrina";
-            $("section").value = b.box.getAttribute("data-gntn-section") || "HomePage";
-            mount();
+        loadTemplate()
+          .then((t) => {
+            template = t;
+            const start =
+              new URLSearchParams(location.search).get("route") || "/" + (t.box.getAttribute("data-gntn-game") || "Vetrina");
+            current = resolve(start);
+            history.replaceState(null, "", "?route=" + encodeURIComponent(current.fullPath));
+            showRoute();
+            mountPage(current);
           })
           .catch((err) =>
-            log(`blocco non letto: ${err.message}. Aprire la pagina da serve_localhost.bat, non da file://`, "warn"),
+            log(`modello non letto: ${err.message}. Aprire la pagina da serve_localhost.bat, non da file://`, "warn"),
           );
       })();
     </script>

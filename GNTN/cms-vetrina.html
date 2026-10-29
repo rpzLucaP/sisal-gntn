@@ -1,103 +1,21 @@
 <!--
-  Vetrina GNTN: blocco da incollare nel CMS, così com'è.
-  - data-gntn-game: Vetrina, SuperEnalotto, SiVinceTutto, Eurojackpot, Wfl, VinciCasa, PlayYourDate
-  - data-gntn-section: la costante della sezione (HomePage, Estrazioni, …: specifica Vetrina 2.5.1, §5.2)
-  - facoltativi: data-gntn-background="light", data-gntn-site-id, data-gntn-premium="true"
-  - produzione: https://vetrina.gntn-pgd.it/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn.js
-  Dentro <InjectScript> niente commenti // e niente doppie graffe: il template Vue può
-  unire le righe o leggerle come interpolazione.
+  Pagina CMS di un gioco della Vetrina GNTN: una pagina per gioco, cambia solo data-gntn-game.
+
+  data-gntn-game      Vetrina (tutte le card), SuperEnalotto, SiVinceTutto, Eurojackpot, Wfl,
+                      VinciCasa, PlayYourDate, SuperWinForLife, WinForItaliaTeam
+  data-gntn-section   facoltativo: la sezione con cui si apre la pagina. ?sezione= nell'URL vince.
+                      I valori sono i nomi delle costanti della libreria Sisal: HomePage,
+                      QuickPick, Estrazioni, Regolamenti, … (diversi per gioco)
+  facoltativi         data-gntn-background="light", data-gntn-site-id, data-gntn-premium="true",
+                      data-gntn-pvd (senza: RM0722)
+
+  Gli script sono due, in qualunque ordine: la libreria Sisal e gntn-vetrina.js. Il percorso
+  di gntn-vetrina.js sulla CDN è da confermare; a ogni sua pubblicazione va aumentato il ?v=.
+  Produzione: https://vetrina.gntn-pgd.it/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn.js
+
+  Mapping Sisal (RM0722.config): nodo della vetrina → URL della pagina del gioco, con
+  ?sezione=<Costante> per le sezioni interne.
 -->
-<div id="gntn-vet-container" data-gntn-game="Vetrina" data-gntn-section="HomePage"></div>
+<div id="gntn-vet-container" data-gntn-game="SuperEnalotto"></div>
 
-<InjectScript :url="['https://preprod-vetrina.gntn-pgd.it/fr/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn-prep.js']">
-(function () {
-  var PVD = 'RM0722';
-  var ID = 'gntn-vet-container';
-  var TRUSTED = /^https:\/\/([a-z0-9-]+\.)*(gntn-pgd\.it|sisal\.it)$/;
-  var g = window.__gntn = window.__gntn || {};
-
-  function box() { return document.getElementById(ID); }
-
-  /* conto e token solo con una sessione viva: senza, la vetrina è pubblica */
-  function player() {
-    var u = window.$olab && window.$olab.user;
-    var acc = u && u.authInfo && u.authInfo.account;
-    var live = u && (u.isAuthenticated || u.isLogged) && !u.isTimedOut;
-    if (!live || !u.token || !acc || !acc.accountCode) return { conto: null, token: null };
-    return { conto: String(acc.accountCode), token: String(u.token) };
-  }
-
-  function show() {
-    var el = box(), V = window.VetrinaGNTN;
-    var Game = V[el.getAttribute('data-gntn-game') || 'Vetrina'];
-    if (!Game) { console.warn('[gntn] gioco sconosciuto:', el.getAttribute('data-gntn-game')); return; }
-    var p = player();
-    var siteId = el.getAttribute('data-gntn-site-id');
-    g.shown = p.conto + '|' + p.token;
-    el.innerHTML = '';
-    new Game(ID).showGameContent(
-      p.conto, p.token, PVD,
-      Game[el.getAttribute('data-gntn-section') || 'HomePage'],
-      el.getAttribute('data-gntn-background') === 'light' ? V.Vetrina.BackGroundLight : V.Vetrina.BackGroundDark,
-      siteId ? Number(siteId) : undefined,
-      el.getAttribute('data-gntn-premium') || undefined
-    );
-  }
-
-  /* framehelper: la vetrina chiede una pagina del sito, la apre il router della SPA */
-  function go(url) {
-    var u;
-    try { u = new URL(url, location.href); } catch (e) { return; }
-    if (u.origin !== location.origin) return;
-    var path = u.pathname + u.search + u.hash;
-    if (window.$olab && window.$olab.$router) window.$olab.$router.push(path);
-    else location.href = path;
-  }
-
-  function onMessage(e) {
-    if (e.origin !== location.origin && !TRUSTED.test(e.origin)) return;
-    var d = e.data, el = box();
-
-    if (d && d.iFrameHeight && el) {
-      var f = el.querySelector('iframe');
-      if (f) { f.style.display = 'block'; f.style.height = d.iFrameHeight + 'px'; }
-    }
-
-    if (typeof d === 'string') {
-      try { d = JSON.parse(d); } catch (err) { return; }
-      if (d && d.code === 'navigation-vetr' && d.value) go(d.value);
-      return;
-    }
-
-    if (!d || d.esito !== '0') return;
-    var op = d.tipoOperazione, msg = d.message;
-    if (op === '13' && window.$olab && window.$olab.$router) {
-      window.$olab.$router.push({ query: { modal: 'login' } });
-    } else if (op === '12' && msg && /^https?:\/\//.test(msg.id_view)) {
-      window.open(msg.id_view, '_blank', 'noopener');
-    } else if (op === '16' && typeof window.pushToAnalytics === 'function') {
-      window.pushToAnalytics(msg, false);
-    }
-  }
-
-  /* un login o un logout sotto la vetrina già aperta la ricarica con le nuove credenziali */
-  function watch() {
-    clearInterval(g.timer);
-    g.timer = setInterval(function () {
-      if (!box()) { clearInterval(g.timer); return; }
-      var p = player();
-      if (p.conto + '|' + p.token !== g.shown) show();
-    }, 2000);
-  }
-
-  /* l'ordine fra caricamento dello script ed eval non è garantito: si aspettano entrambi */
-  function start(tries) {
-    if (window.VetrinaGNTN && box()) { show(); watch(); return; }
-    if (tries > 100) { console.warn('[gntn] vetrina non montata: manca lo script o il contenitore'); return; }
-    setTimeout(function () { start(tries + 1); }, 100);
-  }
-
-  if (!g.listening) { window.addEventListener('message', onMessage); g.listening = true; }
-  start(0);
-})();
-</InjectScript>
+<InjectScript :url="['https://preprod-vetrina.gntn-pgd.it/fr/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn-prep.js', 'https://cdn.octavianlab.com/v3/licensees/8/script/gntn/gntn-vetrina.js?v=1']"></InjectScript>
