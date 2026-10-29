@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document</title>
+    <script
+      language="JavaScript"
+      type="text/Javascript"
+      src="https://preprod-vetrina.gntn-pgd.it/fr/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn-prep.js"
+    ></script>
+    <!-- <script
+      language="JavaScript"
+      type="text/Javascript"
+      src="https://www.gntn-pgd.it/gntn-pgd-web/js/gntn-vetrina-pgd.js"
+    ></script> -->
+    <!-- <script language="JavaScript" type="text/Javascript" src="https://col.gntn-pgd.it/gntn-pgd-web/js/gntn-vetrina-pgd.js"></script> -->
+    <script>
+      const idContainer = "gntn-vet-container";
+      const pvd = "RM0722";
+      const nve = new VetrinaGNTN.Vetrina(idContainer);
+      nve.showGameContent(
+        null,
+        null,
+        pvd,
+        VetrinaGNTN.Vetrina.HomePage,
+        VetrinaGNTN.Vetrina.BackGroundDark,
+      );
+      // var se = new VetrinaGNTN.SuperEnalotto(idContainer);
+      // se.showGameContent(null, null, pvd, VetrinaGNTN.SuperEnalotto.HomePage);
+      console.log("PVD: ", pvd);
+
+      // const viewMode = window.GiochiNumericiMobile.Constants.POPUP_VIEW_MODE;
+      // const se = new window.GiochiNumericiMobile.Superenalotto(
+      //   viewMode,
+      //   idContainer,
+      // );
+    </script>
+    <script>
+      window.addEventListener(
+        "message",
+        (event) => {
+          console.log(event.data);
+          if (event.origin.indexOf("vetrina") > -1) {
+            let obj = event.data;
+            if (obj.esito === "0" && obj.tipoOperazione === "16") {
+              window.pushToAnalytics(obj.message, false);
+            }
+          }
+        },
+        false,
+      );
+    </script>
+    <script>
+      window.addEventListener(
+        "message",
+        (event) => {
+          if (event.origin.indexOf("vetrina") > -1) {
+            let obj = event.data;
+            if (obj.esito === "0" && obj.tipoOperazione === "12") {
+              window.open(obj.message.id_view, "_blank");
+            }
+          }
+        },
+        false,
+      );
+    </script>
+    <script>
+      window.addEventListener("message", function (event) {
+        const height = event.data && event.data.iFrameHeight;
+        if (height) {
+          const iframe = document.querySelector("#gntn-vet-container > iframe");
+          if (iframe) {
+            iframe.style.display = "block";
+            iframe.style.minHeight = "100dvh";
+            iframe.style.height = height + "px";
+          }
+        }
+        try {
+          var eventJSON = JSON.parse(event.data);
+          console.log("event.data", event.data);
+          if (eventJSON.code == "navigation-vetr") {
+            console.log("navigation-vetr", eventJSON.value);
+            // window.location.href = eventJSON.value;
+          }
+        } catch {}
+      });
+    </script>
+
+    <!--
+    <script>
+      window.addEventListener(
+        "message",
+        (event) => {
+          if (event.origin.indexOf("vetrina") > -1) {
+            let obj = event.data;
+            if (obj.esito === "0" && obj.tipoOperazione === "13") {
+              //redirect to login
+            }
+          }
+        },
+        false,
+      );
+    </script>
+    <script>
+      window.addEventListener(
+        "message",
+        (event) => {
+          if (event.origin.indexOf("vetrina") > -1) {
+            let obj = event.data;
+            if (
+              obj.esito === "0" &&
+              (obj.tipoOperazione === "26" || obj.tipoOperazione === "10")
+            ) {
+              //manage iframe size}
+            }
+          }
+        },
+        false,
+      );
+    </script> -->
+  </head>
+  <body>
+    <div id="gntn-vet-container"></div>
+    <style>
+      body {
+        background: rgb(36, 36, 36);
+        margin: 0;
+      }
+    </style>
+  </body>
+</html>
