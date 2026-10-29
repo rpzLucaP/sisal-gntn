@@ -97,7 +97,7 @@
       <div>
         <b>Pagina</b>
         <select id="pageSel"></select>
-        <select id="sectionSel" title="data-gntn-section"></select>
+        <select id="sectionSel" title="data-gntn-section del contenitore montato"></select>
         <button id="back" title="indietro">◀</button>
         <button id="forward" title="avanti">▶</button>
         <code id="route"></code>
@@ -121,9 +121,7 @@
         <button id="navSend">navigation-vetr</button>
         <button id="op13">login richiesto (13)</button>
         <button id="away">pagina senza vetrina</button>
-        <label><input type="checkbox" id="reinject" /> InjectScript riesegue gli script a ogni pagina</label>
-        <label><input type="checkbox" id="reuse" /> il CMS riusa il contenitore fra pagine dello stesso gioco</label>
-      </div>
+        <label><input type="checkbox" id="reinject" /> InjectScript riesegue gli script a ogni pagina</label>      </div>
     </div>
     <pre id="log"></pre>
     <main id="page"></main>
@@ -148,12 +146,12 @@
        * modello cms-vetrina.html. L'url di gntn-vetrina.js sulla CDN è servito
        * dalla copia locale.
        *
-       * Una pagina per gioco, con gli slug di PAGES (/superenalotto,
-       * /eurojackpot, …): è la pagina CMS con il suo data-gntn-game, e
-       * /<slug>/<Sezione> la stessa con un data-gntn-section.
-       * Il CMS la monta 50 ms dopo il cambio di route, come una pagina che
-       * arriva dalla rete; con la casella apposta riusa invece il contenitore
-       * fra pagine dello stesso gioco cambiandone gli attributi.
+       * Le pagine del sito sono /other/sisal/<gioco>.html, una per gioco, con
+       * gli stessi nomi di PAGES in gntn-vetrina.js: ognuna è la pagina CMS
+       * con il suo data-gntn-game, e il CMS la monta 50 ms dopo il cambio di
+       * route, come una pagina che arriva dalla rete. Il selettore della
+       * sezione cambia data-gntn-section sul contenitore montato, senza
+       * cambiare pagina.
        *
        * La route sta nell'URL del banco (?route=…), quindi ricaricare è
        * aprire un link diretto.
@@ -163,9 +161,12 @@
       (() => {
         const TEMPLATE = "cms-vetrina.html";
         const LOCAL_FILE = "gntn-vetrina.js?v=" + Date.now();
-        // Le pagine del sito finto: slug → [data-gntn-game, data-gntn-section].
-        // Gli slug sono quelli che PAGES di gntn-vetrina.js ha di default,
-        // così un navigation-vetr con /eurojackpot trova la sua pagina.
+        // Le pagine del sito finto, /other/sisal/<slug>.html: slug →
+        // [data-gntn-game, data-gntn-section]. Gli slug sono quelli di PAGES
+        // in gntn-vetrina.js, così un navigation-vetr con /eurojackpot trova
+        // la sua pagina. vetrina.html è l'hub di Sisal, utile solo qui per
+        // provare i click sulle card.
+        const BASE = "/other/sisal/";
         const SITE_PAGES = {
           vetrina: ["Vetrina", "HomePage"],
           superenalotto: ["SuperEnalotto", "HomePage"],
@@ -285,16 +286,15 @@
           return { box, urls: JSON.parse(inject.getAttribute(":url").replace(/'/g, '"')) };
         }
 
-        // /<slug>/<Sezione> → { slug, game, section }: senza sezione, quella
-        // della pagina.
+        // /other/sisal/<slug>.html → { slug, game, section }.
         function pageOf(path) {
-          const [slug, section] = path.slice(1).split("/");
-          const page = Object.prototype.hasOwnProperty.call(SITE_PAGES, slug) ? SITE_PAGES[slug] : null;
-          return page ? { slug, game: page[0], section: section || page[1] } : null;
+          const m = path.match(/^\/other\/sisal\/([a-z-]+)\.html$/);
+          const page = m && Object.prototype.hasOwnProperty.call(SITE_PAGES, m[1]) ? SITE_PAGES[m[1]] : null;
+          return page ? { slug: m[1], game: page[0], section: page[1] } : null;
         }
 
-        function pathOf(slug, section) {
-          return "/" + slug + (section && section !== SITE_PAGES[slug][1] ? "/" + section : "");
+        function pathOf(slug) {
+          return BASE + slug + ".html";
         }
 
         function slugOf(game) {
@@ -308,12 +308,6 @@
             p.textContent = "Pagina senza vetrina: " + route.path;
             $("page").replaceChildren(p);
             log("montata una pagina senza vetrina: " + route.path);
-            return;
-          }
-          const old = document.getElementById("gntn-vet-container");
-          if ($("reuse").checked && old && old.getAttribute("data-gntn-game") === page.game) {
-            old.setAttribute("data-gntn-section", page.section);
-            log(`riusato il contenitore: data-gntn-section="${page.section}"`);
             return;
           }
           const box = document.importNode(template.box, true);
@@ -367,15 +361,21 @@
             sel.replaceChildren(...names.map((name) => new Option(name, name)));
             sel.dataset.game = game;
           }
-          sel.value = page ? page.section : "";
+          const box = document.getElementById("gntn-vet-container");
+          sel.value = (box && box.getAttribute("data-gntn-section")) || (page ? page.section : "");
           sel.disabled = !names.length;
         }
 
         $("pageSel").replaceChildren(
-          ...Object.keys(SITE_PAGES).map((slug) => new Option(`/${slug} (${SITE_PAGES[slug][0]})`, slug)),
+          ...Object.keys(SITE_PAGES).map((slug) => new Option(`${pathOf(slug)} (${SITE_PAGES[slug][0]})`, slug)),
         );
         $("pageSel").onchange = (e) => navigate(pathOf(e.target.value));
-        $("sectionSel").onchange = (e) => navigate(pathOf($("pageSel").value, e.target.value));
+        $("sectionSel").onchange = (e) => {
+          const box = document.getElementById("gntn-vet-container");
+          if (!box) return;
+          box.setAttribute("data-gntn-section", e.target.value);
+          log(`data-gntn-section="${e.target.value}" sul contenitore`);
+        };
         $("back").onclick = () => history.back();
         $("forward").onclick = () => history.forward();
         $("login").onclick = () => setUser($("account").value || "ACC_TEST", $("token").value || "TOKEN_TEST");
@@ -414,7 +414,7 @@
             template = t;
             const start =
               new URLSearchParams(location.search).get("route") ||
-              pathOf(slugOf(t.box.getAttribute("data-gntn-game")), t.box.getAttribute("data-gntn-section"));
+              pathOf(slugOf(t.box.getAttribute("data-gntn-game")));
             current = resolve(start);
             history.replaceState(null, "", "?route=" + encodeURIComponent(current.fullPath));
             showRoute();

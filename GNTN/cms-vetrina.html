@@ -14,10 +14,15 @@
   di gntn-vetrina.js sulla CDN è da confermare; a ogni sua pubblicazione va aumentato il ?v=.
   Produzione: https://vetrina.gntn-pgd.it/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn.js
 
+  Le pagine stanno in /other/sisal/<gioco>.html: superenalotto, sivincetutto, eurojackpot,
+  win-for-life-classico (Wfl), win-for-life-grattacieli (Wfl con
+  data-gntn-section="GiocoGrattacieli"), vincicasa, play-your-date, super-win-for-life,
+  win-for-italia-team.
+
   Navigazione: quando la vetrina chiede una pagina (navigation-vetr, es. "/superenalotto"),
   PAGES in gntn-vetrina.js dice quale pagina del sito aprire. Un path che non c'è resta
-  nella vetrina già montata. Ogni pagina creata va aggiunta lì con il suo URL, e
-  gntn-vetrina.js ripubblicato con il ?v= aumentato.
+  nella vetrina già montata. Una pagina che non crei va tolta da PAGES, e gntn-vetrina.js
+  ripubblicato con il ?v= aumentato.
 -->
 <div id="gntn-vet-container" data-gntn-game="SuperEnalotto" data-gntn-section="HomePage"></div>
 

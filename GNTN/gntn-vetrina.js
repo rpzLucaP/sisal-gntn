@@ -7,11 +7,13 @@
  * Sisal). La pagina carica con <InjectScript> la libreria Sisal e questo
  * file, in qualunque ordine: il modello è in cms-vetrina.html.
  *
- * Alcuni click dentro la vetrina non la fanno navigare: mandano alla pagina
- * `navigation-vetr` con un path (`/superenalotto`) o con un URL esterno (gli
- * store delle app), e aspettano che sia il sito a decidere. Il path si cerca
- * in PAGES: se c'è una pagina del sito per lui la si apre col router,
- * altrimenti la vetrina resta quella montata e ci si va dentro l'iframe.
+ * Un click dentro la vetrina che porta a un gioco con una pagina in PAGES
+ * apre quella pagina. Per RM0722 Sisal non ha una mappa, quindi la vetrina
+ * naviga da sola dentro l'iframe e l'unica traccia che arriva è l'evento di
+ * analytics del click (`analytic-click-vetr`, con il link in
+ * `click_detail`): è quello che si segue. Con una mappa arriverebbe invece
+ * `navigation-vetr`, e la vetrina aspetterebbe il sito: anche quello si
+ * cerca in PAGES, e un path senza pagina si apre nell'iframe già montato.
  *
  * Il file si installa una volta per caricamento del sito, non per pagina:
  * <InjectScript> può non rieseguire uno script che è già in pagina, e la SPA
@@ -49,31 +51,40 @@
   // Le pagine del sito, per path della vetrina: il path è quello che arriva
   // con navigation-vetr (la home di un gioco arriva come "/superenalotto"
   // dalle card e come "/vetrina/superenalotto" dalle pagine dei giochi, e
-  // qui vale per tutte e due), la pagina è l'URL sul sito. I valori vanno
-  // adattati agli URL veri, e una voce senza pagina va tolta: il suo path
-  // resta nella vetrina.
+  // qui vale per tutte e due), la pagina è l'URL sul sito. Una voce senza
+  // pagina va tolta: il suo path resta nella vetrina.
   var PAGES = {
-    '/superenalotto': '/superenalotto',
-    '/sivincetutto': '/sivincetutto',
-    '/eurojackpot': '/eurojackpot',
-    '/win-for-life-classico': '/win-for-life-classico',
-    '/win-for-life-grattacieli': '/win-for-life-grattacieli',
-    '/vincicasa': '/vincicasa',
-    '/play-your-date': '/play-your-date',
-    '/super-win-for-life': '/super-win-for-life',
-    '/win-for-italia-team': '/win-for-italia-team'
+    '/superenalotto': '/other/sisal/superenalotto.html',
+    '/sivincetutto': '/other/sisal/sivincetutto.html',
+    '/eurojackpot': '/other/sisal/eurojackpot.html',
+    '/win-for-life-classico': '/other/sisal/win-for-life-classico.html',
+    '/win-for-life-grattacieli': '/other/sisal/win-for-life-grattacieli.html',
+    '/vincicasa': '/other/sisal/vincicasa.html',
+    '/play-your-date': '/other/sisal/play-your-date.html',
+    '/super-win-for-life': '/other/sisal/super-win-for-life.html',
+    '/win-for-italia-team': '/other/sisal/win-for-italia-team.html'
   };
   var LIB_WAIT = 15000;
   var IDENTITY_POLL = 2000;
 
+  var VERSION = '1.0.0';
+
   var g = window.__gntnVetrina = window.__gntnVetrina || {};
 
   // Rieseguito da un'altra pagina: è già tutto installato, basta guardare.
+  // Una versione nuova pubblicata mentre la SPA ha in memoria la vecchia non
+  // la sostituisce: lo si dice, perché senza un ricaricamento non cambia
+  // niente.
   if (g.installed) {
+    if (g.version !== VERSION) {
+      console.warn('[gntn] è attiva la versione ' + (g.version || 'precedente') +
+        ' di gntn-vetrina.js: ricaricare la pagina per usare la ' + VERSION);
+    }
     if (g.schedule) g.schedule();
     return;
   }
   g.installed = true;
+  g.version = VERSION;
 
   var warned = {};
 
@@ -90,10 +101,15 @@
   }
 
   // Vue Router 4 tiene la route corrente in un ref, il 3 no.
-  function query() {
+  function currentRoute() {
     var r = router();
     var c = r && r.currentRoute;
     if (c && 'value' in c) c = c.value;
+    return c || null;
+  }
+
+  function query() {
+    var c = currentRoute();
     var q = {}, k;
     if (c && c.query) {
       for (k in c.query) if (Object.prototype.hasOwnProperty.call(c.query, k)) q[k] = c.query[k];
@@ -245,13 +261,57 @@
       return;
     }
     var path = u.pathname.replace(/\/+$/, '') || '/';
-    var key = path.replace(/^\/vetrina(?=\/)/, '');
-    if (Object.prototype.hasOwnProperty.call(PAGES, key)) {
-      if (router()) navigate('push', PAGES[key]);
-      else location.href = PAGES[key];
-      return;
+    var page = pageFor(path);
+    if (page) openPage(page);
+    else stay(path, u);
+  }
+
+  // La pagina del sito per un path della vetrina, o null.
+  function pageFor(path) {
+    var key = (path.replace(/\/+$/, '') || '/').replace(/^\/vetrina(?=\/)/, '');
+    return Object.prototype.hasOwnProperty.call(PAGES, key) ? PAGES[key] : null;
+  }
+
+  // Senza la mappa di Sisal la vetrina naviga da sola, e del click arriva
+  // solo l'evento di analytics, con il link in click_detail
+  // ("/fr/superenalotto"). Se porta a un gioco con una pagina, si apre la
+  // pagina; altrimenti la vetrina va avanti da sola. In alcuni blocchi
+  // (ultima estrazione, banner) click_detail è il nome del gioco e non un
+  // link: quelli restano nella vetrina. È un messaggio di analytics, non un
+  // contratto: se Sisal lo cambia la pagina smette di cambiare, e la vetrina
+  // continua a funzionare come prima.
+  function followClick(detail) {
+    if (typeof detail !== 'string' || detail.charAt(0) !== '/') return;
+    var page = pageFor(detail.split(/[?#]/)[0].replace(/^\/fr(?=\/)/, ''));
+    if (page) openPage(page);
+  }
+
+  // Una pagina che il router conosce la apre lui, senza ricaricare il sito;
+  // una che non conosce (un file .html fuori dalla SPA) la apre il browser,
+  // perché il router la mostrerebbe come pagina inesistente. La pagina in
+  // cui si è già non si riapre: il link è alla home del gioco che si sta
+  // guardando, e la vetrina ci va da sola.
+  function openPage(url) {
+    var target;
+    try { target = new URL(url, location.href); } catch (e) { return; }
+    var c = currentRoute();
+    if (target.pathname === (c ? c.path : location.pathname)) return;
+    var r = router();
+    if (r && routable(r, url)) navigate('push', url);
+    else location.href = url;
+  }
+
+  // Vue Router 4 dà `matched` sulla route risolta, il 3 su `route`. Un router
+  // senza resolve si prende in parola.
+  function routable(r, url) {
+    if (typeof r.resolve !== 'function') return true;
+    try {
+      var res = r.resolve(url);
+      var matched = res && (res.matched || (res.route && res.route.matched));
+      return !!(matched && matched.length);
+    } catch (e) {
+      return false;
     }
-    stay(path, u);
   }
 
   // Senza una pagina del sito, l'iframe va dove sarebbe andata la vetrina
@@ -299,7 +359,9 @@
 
     if (typeof d === 'string') {
       try { d = JSON.parse(d); } catch (err) { return; }
-      if (d && d.code === 'navigation-vetr' && d.value) go(d.value);
+      if (!d || !d.value) return;
+      if (d.code === 'navigation-vetr') go(d.value);
+      else if (d.code === 'analytic-click-vetr') followClick(d.value.click_detail);
       return;
     }
 
