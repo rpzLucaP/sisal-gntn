@@ -1,132 +1,237 @@
 <!doctype html>
-<html lang="en">
+<html lang="it">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Document</title>
-    <script
-      language="JavaScript"
-      type="text/Javascript"
-      src="https://preprod-vetrina.gntn-pgd.it/fr/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn-prep.js"
-    ></script>
-    <!-- <script
-      language="JavaScript"
-      type="text/Javascript"
-      src="https://www.gntn-pgd.it/gntn-pgd-web/js/gntn-vetrina-pgd.js"
-    ></script> -->
-    <!-- <script language="JavaScript" type="text/Javascript" src="https://col.gntn-pgd.it/gntn-pgd-web/js/gntn-vetrina-pgd.js"></script> -->
-    <script>
-      const idContainer = "gntn-vet-container";
-      const pvd = "RM0722";
-      const nve = new VetrinaGNTN.Vetrina(idContainer);
-      nve.showGameContent(
-        null,
-        null,
-        pvd,
-        VetrinaGNTN.Vetrina.HomePage,
-        VetrinaGNTN.Vetrina.BackGroundDark,
-      );
-      // var se = new VetrinaGNTN.SuperEnalotto(idContainer);
-      // se.showGameContent(null, null, pvd, VetrinaGNTN.SuperEnalotto.HomePage);
-      console.log("PVD: ", pvd);
-
-      // const viewMode = window.GiochiNumericiMobile.Constants.POPUP_VIEW_MODE;
-      // const se = new window.GiochiNumericiMobile.Superenalotto(
-      //   viewMode,
-      //   idContainer,
-      // );
-    </script>
-    <script>
-      window.addEventListener(
-        "message",
-        (event) => {
-          console.log(event.data);
-          if (event.origin.indexOf("vetrina") > -1) {
-            let obj = event.data;
-            if (obj.esito === "0" && obj.tipoOperazione === "16") {
-              window.pushToAnalytics(obj.message, false);
-            }
-          }
-        },
-        false,
-      );
-    </script>
-    <script>
-      window.addEventListener(
-        "message",
-        (event) => {
-          if (event.origin.indexOf("vetrina") > -1) {
-            let obj = event.data;
-            if (obj.esito === "0" && obj.tipoOperazione === "12") {
-              window.open(obj.message.id_view, "_blank");
-            }
-          }
-        },
-        false,
-      );
-    </script>
-    <script>
-      window.addEventListener("message", function (event) {
-        const height = event.data && event.data.iFrameHeight;
-        if (height) {
-          const iframe = document.querySelector("#gntn-vet-container > iframe");
-          if (iframe) {
-            iframe.style.display = "block";
-            iframe.style.minHeight = "100dvh";
-            iframe.style.height = height + "px";
-          }
-        }
-        try {
-          var eventJSON = JSON.parse(event.data);
-          console.log("event.data", event.data);
-          if (eventJSON.code == "navigation-vetr") {
-            console.log("navigation-vetr", eventJSON.value);
-            // window.location.href = eventJSON.value;
-          }
-        } catch {}
-      });
-    </script>
-
-    <!--
-    <script>
-      window.addEventListener(
-        "message",
-        (event) => {
-          if (event.origin.indexOf("vetrina") > -1) {
-            let obj = event.data;
-            if (obj.esito === "0" && obj.tipoOperazione === "13") {
-              //redirect to login
-            }
-          }
-        },
-        false,
-      );
-    </script>
-    <script>
-      window.addEventListener(
-        "message",
-        (event) => {
-          if (event.origin.indexOf("vetrina") > -1) {
-            let obj = event.data;
-            if (
-              obj.esito === "0" &&
-              (obj.tipoOperazione === "26" || obj.tipoOperazione === "10")
-            ) {
-              //manage iframe size}
-            }
-          }
-        },
-        false,
-      );
-    </script> -->
-  </head>
-  <body>
-    <div id="gntn-vet-container"></div>
+    <title>Vetrina GNTN – banco di prova</title>
     <style>
       body {
         background: rgb(36, 36, 36);
         margin: 0;
+        color: #ddd;
+        font: 13px/1.4 system-ui, sans-serif;
+      }
+      .bench {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        align-items: center;
+        padding: 8px 12px;
+        background: #111;
+        border-bottom: 1px solid #333;
+      }
+      .bench span {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .bench input,
+      .bench select,
+      .bench button {
+        font: inherit;
+        background: #222;
+        color: #eee;
+        border: 1px solid #444;
+        border-radius: 4px;
+        padding: 3px 6px;
+      }
+      .bench button {
+        cursor: pointer;
+      }
+      #who {
+        color: #8c8;
+      }
+      #log {
+        margin: 0;
+        max-height: 160px;
+        overflow: auto;
+        padding: 6px 12px;
+        background: #0b0b0b;
+        border-bottom: 1px solid #333;
+        font: 12px/1.35 ui-monospace, monospace;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      #log .warn {
+        color: #e9b04a;
       }
     </style>
+  </head>
+  <body>
+    <div class="bench">
+      <span>
+        <select id="game">
+          <option>Vetrina</option>
+          <option>SuperEnalotto</option>
+          <option>SiVinceTutto</option>
+          <option>Eurojackpot</option>
+          <option>Wfl</option>
+          <option>VinciCasa</option>
+          <option>PlayYourDate</option>
+        </select>
+        <input id="section" value="HomePage" size="14" title="costante della sezione" />
+        <select id="background">
+          <option value="">scuro</option>
+          <option value="light">chiaro</option>
+        </select>
+      </span>
+      <span>
+        <input id="account" placeholder="accountCode" size="10" />
+        <input id="token" placeholder="token" size="14" />
+        <button id="login">Login finto</button>
+        <button id="logout">Logout</button>
+        <span id="who">sloggato</span>
+      </span>
+      <span>
+        <button id="leave">Esci dalla pagina</button>
+        <button id="enter">Rientra / applica</button>
+      </span>
+    </div>
+    <pre id="log"></pre>
+    <main id="page"></main>
+
+    <script>
+      /*
+       * Banco di prova del blocco CMS della Vetrina GNTN.
+       *
+       * cms-vetrina.html è l'unica fonte: qui lo si legge, se ne monta il
+       * contenitore e si fa quello che fa <InjectScript> sulla piattaforma,
+       * cioè caricare gli url e fare eval del contenuto. Il contenuto passa
+       * con gli a capo collassati, come può arrivare dal template Vue, e
+       * l'eval parte prima che lo script della vetrina sia arrivato, così
+       * l'attesa del blocco lavora davvero. $olab è finto: uno store da
+       * loggare a mano e un router che scrive nel log.
+       *
+       * Va aperta da serve_localhost.bat: da file:// il fetch non parte.
+       */
+      (() => {
+        const SRC = "cms-vetrina.html";
+        // Stessa regola del blocco: serve a vedere quali messaggi scarterebbe.
+        const TRUSTED = /^https:\/\/([a-z0-9-]+\.)*(gntn-pgd\.it|sisal\.it)$/;
+        const $ = (id) => document.getElementById(id);
+        let block = null;
+        let lastMessage = null;
+
+        function log(text, cls) {
+          const line = document.createElement("div");
+          if (cls) line.className = cls;
+          line.textContent = new Date().toLocaleTimeString() + "  " + text;
+          $("log").prepend(line);
+          console.log("[banco] " + text);
+        }
+
+        function short(value) {
+          const s = typeof value === "string" ? value : JSON.stringify(value);
+          return s && s.length > 200 ? s.slice(0, 200) + "…" : s;
+        }
+
+        window.$olab = {
+          user: {
+            isAuthenticated: false,
+            isLogged: false,
+            isTimedOut: false,
+            token: null,
+            authInfo: null,
+          },
+          $router: {
+            push: (to) => log("$olab.$router.push " + short(to)),
+          },
+        };
+
+        function setUser(account, token) {
+          const u = window.$olab.user;
+          u.isAuthenticated = u.isLogged = !!token;
+          u.token = token || null;
+          u.authInfo = token ? { account: { accountCode: account } } : null;
+          $("who").textContent = token ? "loggato: " + account : "sloggato";
+          log(
+            token
+              ? `login finto ${account} / ${token}: la vetrina si riapre entro 2 s`
+              : "logout: la vetrina torna pubblica entro 2 s",
+          );
+        }
+
+        async function load() {
+          const res = await fetch(SRC, { cache: "no-store" });
+          const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+          const inject = doc.querySelector("injectscript");
+          const box = doc.getElementById("gntn-vet-container");
+          if (!inject || !box) {
+            throw new Error(SRC + " senza <InjectScript> o senza #gntn-vet-container");
+          }
+          return {
+            box,
+            urls: JSON.parse(inject.getAttribute(":url").replace(/'/g, '"')),
+            code: inject.textContent,
+          };
+        }
+
+        function mount() {
+          const box = document.importNode(block.box, true);
+          box.setAttribute("data-gntn-game", $("game").value);
+          box.setAttribute("data-gntn-section", $("section").value);
+          if ($("background").value) {
+            box.setAttribute("data-gntn-background", $("background").value);
+          }
+          $("page").replaceChildren(box);
+
+          // Uno script già in pagina non si ricarica: il rientro rifà solo l'eval.
+          for (const url of block.urls) {
+            if (document.querySelector(`script[src="${url}"]`)) continue;
+            const s = document.createElement("script");
+            s.src = url;
+            s.onload = () => log("caricato " + url);
+            s.onerror = () => log("NON caricato " + url, "warn");
+            document.head.appendChild(s);
+          }
+          (0, eval)(block.code.replace(/\s+/g, " "));
+          log(`montato ${$("game").value}.${$("section").value}`);
+        }
+
+        // Ogni showGameContent rifà l'iframe: il suo src dice con che cosa è partita.
+        new MutationObserver((records) => {
+          for (const r of records) {
+            if (r.type === "attributes" && r.target.tagName === "IFRAME") {
+              log("iframe src " + r.target.src);
+            }
+            for (const n of r.addedNodes) {
+              if (n.tagName === "IFRAME") log("iframe aggiunto " + (n.src || "(src non ancora impostato)"));
+            }
+          }
+        }).observe($("page"), { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+
+        window.addEventListener("message", (e) => {
+          const text = e.origin + " " + short(e.data);
+          if (text === lastMessage) return;
+          lastMessage = text;
+          const ok = e.origin === location.origin || TRUSTED.test(e.origin);
+          log("message da " + text + (ok ? "" : "  ← il blocco lo IGNORA"), ok ? "" : "warn");
+        });
+
+        $("login").onclick = () =>
+          setUser($("account").value || "ACC_TEST", $("token").value || "TOKEN_TEST");
+        $("logout").onclick = () => setUser(null, null);
+        $("leave").onclick = () => {
+          $("page").replaceChildren();
+          log("uscito dalla pagina: il timer del blocco si ferma da solo");
+        };
+        $("enter").onclick = () => block && mount();
+
+        load()
+          .then((b) => {
+            block = b;
+            $("game").value = b.box.getAttribute("data-gntn-game") || "Vetrina";
+            $("section").value = b.box.getAttribute("data-gntn-section") || "HomePage";
+            mount();
+          })
+          .catch((err) =>
+            log(`blocco non letto: ${err.message}. Aprire la pagina da serve_localhost.bat, non da file://`, "warn"),
+          );
+      })();
+    </script>
   </body>
 </html>
