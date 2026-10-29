@@ -1,11 +1,12 @@
 <!--
-  Pagina CMS di un gioco della Vetrina GNTN: una pagina per gioco, cambia solo data-gntn-game.
+  Pagina CMS della Vetrina GNTN: una pagina per ogni nodo della vetrina da raggiungere
+  (la home di ogni gioco come minimo, poi le sezioni che si vogliono). Cambiano solo i due
+  attributi del contenitore; il resto è identico in tutte le pagine.
 
   data-gntn-game      Vetrina (tutte le card), SuperEnalotto, SiVinceTutto, Eurojackpot, Wfl,
                       VinciCasa, PlayYourDate, SuperWinForLife, WinForItaliaTeam
-  data-gntn-section   facoltativo: la sezione con cui si apre la pagina. ?sezione= nell'URL vince.
-                      I valori sono i nomi delle costanti della libreria Sisal: HomePage,
-                      QuickPick, Estrazioni, Regolamenti, … (diversi per gioco)
+  data-gntn-section   la sezione: il nome di una costante della libreria Sisal per quel gioco
+                      (HomePage, QuickPick, Estrazioni, Regolamenti, …). Senza: HomePage
   facoltativi         data-gntn-background="light", data-gntn-site-id, data-gntn-premium="true",
                       data-gntn-pvd (senza: RM0722)
 
@@ -13,9 +14,11 @@
   di gntn-vetrina.js sulla CDN è da confermare; a ogni sua pubblicazione va aumentato il ?v=.
   Produzione: https://vetrina.gntn-pgd.it/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn.js
 
-  Mapping Sisal (RM0722.config): nodo della vetrina → URL della pagina del gioco, con
-  ?sezione=<Costante> per le sezioni interne.
+  Navigazione: quando la vetrina chiede una pagina (navigation-vetr, es. "/superenalotto"),
+  PAGES in gntn-vetrina.js dice quale pagina del sito aprire. Un path che non c'è resta
+  nella vetrina già montata. Ogni pagina creata va aggiunta lì con il suo URL, e
+  gntn-vetrina.js ripubblicato con il ?v= aumentato.
 -->
-<div id="gntn-vet-container" data-gntn-game="SuperEnalotto"></div>
+<div id="gntn-vet-container" data-gntn-game="SuperEnalotto" data-gntn-section="HomePage"></div>
 
 <InjectScript :url="['https://preprod-vetrina.gntn-pgd.it/fr/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn-prep.js', 'https://cdn.octavianlab.com/v3/licensees/8/script/gntn/gntn-vetrina.js?v=1']"></InjectScript>

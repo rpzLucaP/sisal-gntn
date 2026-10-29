@@ -97,7 +97,7 @@
       <div>
         <b>Pagina</b>
         <select id="pageSel"></select>
-        <select id="sectionSel" title="?sezione="></select>
+        <select id="sectionSel" title="data-gntn-section"></select>
         <button id="back" title="indietro">◀</button>
         <button id="forward" title="avanti">▶</button>
         <code id="route"></code>
@@ -112,11 +112,17 @@
       </div>
       <div>
         <b>Simula</b>
-        <input id="navValue" value="/SuperEnalotto?sezione=Estrazioni" size="34" />
+        <input
+          id="navValue"
+          value="/vetrina/superenalotto/quick-pick"
+          size="34"
+          title="con una pagina in PAGES (es. /eurojackpot, /vetrina/eurojackpot) si apre la pagina; senza (es. /vetrina/superenalotto/quick-pick) resta nella vetrina; un URL esterno va in una scheda nuova"
+        />
         <button id="navSend">navigation-vetr</button>
         <button id="op13">login richiesto (13)</button>
         <button id="away">pagina senza vetrina</button>
         <label><input type="checkbox" id="reinject" /> InjectScript riesegue gli script a ogni pagina</label>
+        <label><input type="checkbox" id="reuse" /> il CMS riusa il contenitore fra pagine dello stesso gioco</label>
       </div>
     </div>
     <pre id="log"></pre>
@@ -125,7 +131,7 @@
       <div>
         <p>
           Modale di login finta (<code>?modal=login</code>). Chiudendosi riscrive tutta la query, come
-          la piattaforma: <code>?sezione=</code> deve tornare da sola.
+          la piattaforma: la vetrina non deve accorgersene.
         </p>
         <button id="modalLogin">Accedi</button>
         <button id="modalClose">Chiudi</button>
@@ -138,14 +144,16 @@
        *
        * Fa la parte della piattaforma: un $olab finto (lo store del giocatore
        * e un router con push, replace, afterEach e currentRoute come Vue
-       * Router 4), le pagine del CMS (una per gioco, il cui path è il nome
-       * del gioco) e <InjectScript>, che carica gli url del modello
-       * cms-vetrina.html. L'url di gntn-vetrina.js sulla CDN è servito dalla
-       * copia locale.
+       * Router 4), le pagine del CMS e <InjectScript>, che carica gli url del
+       * modello cms-vetrina.html. L'url di gntn-vetrina.js sulla CDN è servito
+       * dalla copia locale.
        *
-       * Il CMS monta la pagina nuova 50 ms dopo il cambio di route, come una
-       * pagina che arriva dalla rete, e la modale di login chiudendosi butta
-       * tutta la query: sono i due casi in cui il codice può sbagliare.
+       * Una pagina per gioco, con gli slug di PAGES (/superenalotto,
+       * /eurojackpot, …): è la pagina CMS con il suo data-gntn-game, e
+       * /<slug>/<Sezione> la stessa con un data-gntn-section.
+       * Il CMS la monta 50 ms dopo il cambio di route, come una pagina che
+       * arriva dalla rete; con la casella apposta riusa invece il contenitore
+       * fra pagine dello stesso gioco cambiandone gli attributi.
        *
        * La route sta nell'URL del banco (?route=…), quindi ricaricare è
        * aprire un link diretto.
@@ -155,17 +163,21 @@
       (() => {
         const TEMPLATE = "cms-vetrina.html";
         const LOCAL_FILE = "gntn-vetrina.js?v=" + Date.now();
-        const GAMES = [
-          "Vetrina",
-          "SuperEnalotto",
-          "SiVinceTutto",
-          "Eurojackpot",
-          "Wfl",
-          "VinciCasa",
-          "PlayYourDate",
-          "SuperWinForLife",
-          "WinForItaliaTeam",
-        ];
+        // Le pagine del sito finto: slug → [data-gntn-game, data-gntn-section].
+        // Gli slug sono quelli che PAGES di gntn-vetrina.js ha di default,
+        // così un navigation-vetr con /eurojackpot trova la sua pagina.
+        const SITE_PAGES = {
+          vetrina: ["Vetrina", "HomePage"],
+          superenalotto: ["SuperEnalotto", "HomePage"],
+          sivincetutto: ["SiVinceTutto", "HomePage"],
+          eurojackpot: ["Eurojackpot", "HomePage"],
+          "win-for-life-classico": ["Wfl", "HomePage"],
+          "win-for-life-grattacieli": ["Wfl", "GiocoGrattacieli"],
+          vincicasa: ["VinciCasa", "HomePage"],
+          "play-your-date": ["PlayYourDate", "HomePage"],
+          "super-win-for-life": ["SuperWinForLife", "HomePage"],
+          "win-for-italia-team": ["WinForItaliaTeam", "HomePage"],
+        };
         // Stessa regola del codice: serve a vedere quali messaggi scarterebbe.
         const TRUSTED = /^https:\/\/([a-z0-9-]+\.)*(gntn-pgd\.it|sisal\.it)$/;
         const $ = (id) => document.getElementById(id);
@@ -273,19 +285,42 @@
           return { box, urls: JSON.parse(inject.getAttribute(":url").replace(/'/g, '"')) };
         }
 
+        // /<slug>/<Sezione> → { slug, game, section }: senza sezione, quella
+        // della pagina.
+        function pageOf(path) {
+          const [slug, section] = path.slice(1).split("/");
+          const page = Object.prototype.hasOwnProperty.call(SITE_PAGES, slug) ? SITE_PAGES[slug] : null;
+          return page ? { slug, game: page[0], section: section || page[1] } : null;
+        }
+
+        function pathOf(slug, section) {
+          return "/" + slug + (section && section !== SITE_PAGES[slug][1] ? "/" + section : "");
+        }
+
+        function slugOf(game) {
+          return Object.keys(SITE_PAGES).find((slug) => SITE_PAGES[slug][0] === game) || "vetrina";
+        }
+
         function mountPage(route) {
-          const game = route.path.slice(1);
-          if (!GAMES.includes(game)) {
+          const page = pageOf(route.path);
+          if (!page) {
             const p = document.createElement("p");
             p.textContent = "Pagina senza vetrina: " + route.path;
             $("page").replaceChildren(p);
             log("montata una pagina senza vetrina: " + route.path);
             return;
           }
+          const old = document.getElementById("gntn-vet-container");
+          if ($("reuse").checked && old && old.getAttribute("data-gntn-game") === page.game) {
+            old.setAttribute("data-gntn-section", page.section);
+            log(`riusato il contenitore: data-gntn-section="${page.section}"`);
+            return;
+          }
           const box = document.importNode(template.box, true);
-          box.setAttribute("data-gntn-game", game);
+          box.setAttribute("data-gntn-game", page.game);
+          box.setAttribute("data-gntn-section", page.section);
           $("page").replaceChildren(box);
-          log("montata la pagina " + game);
+          log(`montata la pagina ${page.game} / ${page.section}`);
           inject();
         }
 
@@ -311,16 +346,17 @@
         function showRoute() {
           $("route").textContent = current.fullPath;
           $("modal").hidden = current.query.modal !== "login";
-          const game = current.path.slice(1);
-          if (GAMES.includes(game)) $("pageSel").value = game;
+          const page = pageOf(current.path);
+          if (page) $("pageSel").value = page.slug;
           fillSections();
         }
 
         // Le sezioni di un gioco sono le costanti della libreria che valgono
         // un path della vetrina, come le legge gntn-vetrina.js.
         function fillSections() {
-          const game = current.path.slice(1);
-          const Game = window.VetrinaGNTN && GAMES.includes(game) ? window.VetrinaGNTN[game] : null;
+          const page = pageOf(current.path);
+          const game = page ? page.game : "";
+          const Game = window.VetrinaGNTN && page ? window.VetrinaGNTN[game] : null;
           const names = Game
             ? Object.getOwnPropertyNames(Game).filter(
                 (k) => /^[A-Za-z]+$/.test(k) && typeof Game[k] === "string" && /^\/[^/]/.test(Game[k]),
@@ -331,13 +367,15 @@
             sel.replaceChildren(...names.map((name) => new Option(name, name)));
             sel.dataset.game = game;
           }
-          sel.value = current.query.sezione || "HomePage";
+          sel.value = page ? page.section : "";
           sel.disabled = !names.length;
         }
 
-        $("pageSel").replaceChildren(...GAMES.map((game) => new Option(game, game)));
-        $("pageSel").onchange = (e) => navigate("/" + e.target.value);
-        $("sectionSel").onchange = (e) => navigate({ query: { ...current.query, sezione: e.target.value } });
+        $("pageSel").replaceChildren(
+          ...Object.keys(SITE_PAGES).map((slug) => new Option(`/${slug} (${SITE_PAGES[slug][0]})`, slug)),
+        );
+        $("pageSel").onchange = (e) => navigate(pathOf(e.target.value));
+        $("sectionSel").onchange = (e) => navigate(pathOf($("pageSel").value, e.target.value));
         $("back").onclick = () => history.back();
         $("forward").onclick = () => history.forward();
         $("login").onclick = () => setUser($("account").value || "ACC_TEST", $("token").value || "TOKEN_TEST");
@@ -375,7 +413,8 @@
           .then((t) => {
             template = t;
             const start =
-              new URLSearchParams(location.search).get("route") || "/" + (t.box.getAttribute("data-gntn-game") || "Vetrina");
+              new URLSearchParams(location.search).get("route") ||
+              pathOf(slugOf(t.box.getAttribute("data-gntn-game")), t.box.getAttribute("data-gntn-section"));
             current = resolve(start);
             history.replaceState(null, "", "?route=" + encodeURIComponent(current.fullPath));
             showRoute();

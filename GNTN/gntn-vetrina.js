@@ -1,20 +1,26 @@
 /*
  * Vetrina GNTN sulla piattaforma.
  *
- * Una pagina CMS per gioco. Il contenitore dice quale gioco
- * (`data-gntn-game="SuperEnalotto"`), la query dice quale sezione
- * (`?sezione=QuickPick`, il nome di una costante della libreria Sisal). La
- * pagina carica con <InjectScript> la libreria Sisal e questo file, in
- * qualunque ordine: il modello è in cms-vetrina.html.
+ * Una pagina CMS per gioco. Il contenitore dice quale gioco e, se serve,
+ * quale sezione (`data-gntn-game="SuperEnalotto"`,
+ * `data-gntn-section="QuickPick"`: i nomi delle costanti della libreria
+ * Sisal). La pagina carica con <InjectScript> la libreria Sisal e questo
+ * file, in qualunque ordine: il modello è in cms-vetrina.html.
+ *
+ * Alcuni click dentro la vetrina non la fanno navigare: mandano alla pagina
+ * `navigation-vetr` con un path (`/superenalotto`) o con un URL esterno (gli
+ * store delle app), e aspettano che sia il sito a decidere. Il path si cerca
+ * in PAGES: se c'è una pagina del sito per lui la si apre col router,
+ * altrimenti la vetrina resta quella montata e ci si va dentro l'iframe.
  *
  * Il file si installa una volta per caricamento del sito, non per pagina:
  * <InjectScript> può non rieseguire uno script che è già in pagina, e la SPA
  * cambia pagina senza ricaricare. Per questo non monta la vetrina quando
  * parte ma quando la trova. Un MutationObserver vede comparire il
- * contenitore, il router dice quando cambia la query, un controllo ogni due
- * secondi vede un login o un logout. A ogni occasione si calcola che cosa
- * dovrebbe mostrare l'iframe (gioco, sezione, conto, token, pvd) e lo si
- * rifà solo se è cambiato qualcosa.
+ * contenitore, o cambiarne gli attributi se la pagina nuova lo riusa, e un
+ * controllo ogni due secondi vede un login o un logout. A ogni occasione si
+ * calcola che cosa dovrebbe mostrare l'iframe (gioco, sezione, conto, token,
+ * pvd) e lo si rifà solo se è cambiato qualcosa.
  *
  * Della libreria (versione 5.5) contano tre cose che il PDF non dice: le
  * sezioni sono path della vetrina (`/fr/vetrina/superenalotto/quick-pick`),
@@ -26,15 +32,39 @@
 
   var PVD = 'RM0722';
   var ID = 'gntn-vet-container';
-  var PARAM = 'sezione';
-  // I messaggi dell'iframe arrivano dai domini Sisal; il framehelper è
-  // servito dal nostro.
+  // Gli attributi che decidono che cosa mostra l'iframe.
+  var ATTRS = [
+    'data-gntn-game', 'data-gntn-section', 'data-gntn-background',
+    'data-gntn-site-id', 'data-gntn-premium', 'data-gntn-pvd'
+  ];
+  // I messaggi dell'iframe arrivano dai domini Sisal; dal nostro solo quelli
+  // del banco di prova.
   var TRUSTED = /^https:\/\/([a-z0-9-]+\.)*(gntn-pgd\.it|sisal\.it)$/;
+  // I parametri che la vetrina aggiunge ai suoi link, e che rimanda indietro
+  // con l'URL mappato: conto e token del giocatore compresi.
+  var SISAL_PARAMS = [
+    'pvd', 'siteId', 'bc', 'conto', 'token', 'premium',
+    'sezione', 'tipoApplicazione', 'tipoGioco'
+  ];
+  // Le pagine del sito, per path della vetrina: il path è quello che arriva
+  // con navigation-vetr (la home di un gioco arriva come "/superenalotto"
+  // dalle card e come "/vetrina/superenalotto" dalle pagine dei giochi, e
+  // qui vale per tutte e due), la pagina è l'URL sul sito. I valori vanno
+  // adattati agli URL veri, e una voce senza pagina va tolta: il suo path
+  // resta nella vetrina.
+  var PAGES = {
+    '/superenalotto': '/superenalotto',
+    '/sivincetutto': '/sivincetutto',
+    '/eurojackpot': '/eurojackpot',
+    '/win-for-life-classico': '/win-for-life-classico',
+    '/win-for-life-grattacieli': '/win-for-life-grattacieli',
+    '/vincicasa': '/vincicasa',
+    '/play-your-date': '/play-your-date',
+    '/super-win-for-life': '/super-win-for-life',
+    '/win-for-italia-team': '/win-for-italia-team'
+  };
   var LIB_WAIT = 15000;
   var IDENTITY_POLL = 2000;
-  // Quanto si lascia al CMS per sostituire il contenitore dopo un cambio di
-  // pagina, prima di concludere che la pagina nuova riusa quello vecchio.
-  var PAGE_SWAP = 500;
 
   var g = window.__gntnVetrina = window.__gntnVetrina || {};
 
@@ -53,14 +83,6 @@
     console.warn('[gntn] ' + text);
   }
 
-  function has(obj, key) {
-    return Object.prototype.hasOwnProperty.call(obj, key);
-  }
-
-  function first(value) {
-    return Array.isArray(value) ? value[0] : value;
-  }
-
   /* ── la piattaforma ───────────────────────────────────────────────────── */
 
   function router() {
@@ -68,22 +90,13 @@
   }
 
   // Vue Router 4 tiene la route corrente in un ref, il 3 no.
-  function currentRoute() {
+  function query() {
     var r = router();
     var c = r && r.currentRoute;
     if (c && 'value' in c) c = c.value;
-    return c || null;
-  }
-
-  function routePath() {
-    var c = currentRoute();
-    return c ? c.path : location.pathname;
-  }
-
-  function query() {
-    var c = currentRoute(), q = {}, k;
+    var q = {}, k;
     if (c && c.query) {
-      for (k in c.query) if (has(c.query, k)) q[k] = first(c.query[k]);
+      for (k in c.query) if (Object.prototype.hasOwnProperty.call(c.query, k)) q[k] = c.query[k];
     } else {
       new URLSearchParams(location.search).forEach(function (v, key) { q[key] = v; });
     }
@@ -96,9 +109,9 @@
     var r = router();
     if (!r) {
       warnOnce('router', 'nessun $olab.$router: navigazione ignorata');
-      return Promise.resolve();
+      return;
     }
-    return Promise.resolve(r[method](to)).catch(function () {});
+    Promise.resolve(r[method](to)).catch(function () {});
   }
 
   // Conto e token solo con una sessione viva: senza, la vetrina è pubblica.
@@ -114,8 +127,7 @@
   /* ── che cosa mostrare ────────────────────────────────────────────────── */
 
   // Una sezione è una costante della libreria che vale un path della
-  // vetrina: PATH, SERVICE_URL, prototype e il resto non passano, e un nome
-  // scritto a mano nell'URL non può portare l'iframe fuori dalla vetrina.
+  // vetrina: PATH, SERVICE_URL, prototype e il resto non passano.
   function isSection(Game, name) {
     if (!name || !/^[A-Za-z]+$/.test(name)) return false;
     var value = Game[name];
@@ -123,11 +135,10 @@
   }
 
   function sectionOf(Game, el) {
-    var asked = query()[PARAM];
-    if (isSection(Game, asked)) return asked;
-    if (asked) warnOnce('section:' + asked, 'sezione sconosciuta, si apre la home del gioco: ' + asked);
     var given = el.getAttribute('data-gntn-section');
-    return isSection(Game, given) ? given : 'HomePage';
+    if (!given || isSection(Game, given)) return given || 'HomePage';
+    warnOnce('section:' + given, 'sezione sconosciuta, si apre la home del gioco: ' + given);
+    return 'HomePage';
   }
 
   function wanted(el) {
@@ -161,7 +172,6 @@
   function render(el, w) {
     g.box = el;
     g.key = w.key;
-    g.path = routePath();
     el.innerHTML = '';
     new w.Game(ID).showGameContent(
       w.conto == null ? null : encodeURIComponent(w.conto),
@@ -175,8 +185,6 @@
   }
 
   function sync() {
-    hookRouter();
-    if (g.restoring) return;
     var el = document.getElementById(ID);
     if (!el) {
       g.box = null;
@@ -186,28 +194,14 @@
       waitLib();
       return;
     }
-    // La route è cambiata ma il contenitore è ancora quello di prima: il CMS
-    // non ha ancora montato la pagina nuova, e rifare l'iframe adesso
-    // ricaricherebbe la vetrina vecchia. Se dopo PAGE_SWAP è ancora lì, la
-    // pagina nuova lo ha riusato e lo si aggiorna.
-    if (el === g.box && routePath() !== g.path) {
-      if (!g.swap) {
-        g.swap = setTimeout(function () {
-          g.swap = 0;
-          if (document.getElementById(ID) === g.box) g.path = routePath();
-          schedule();
-        }, PAGE_SWAP);
-      }
-      return;
-    }
     var w = wanted(el);
     if (!w) return;
     if (el === g.box && w.key === g.key && el.querySelector('iframe')) return;
     render(el, w);
   }
 
-  // Un cambio di route, una mutazione del DOM e il controllo dell'identità
-  // arrivano spesso insieme: un solo passaggio per tutti.
+  // Una mutazione del DOM e il controllo dell'identità arrivano spesso
+  // insieme: un solo passaggio per tutti.
   function schedule() {
     if (g.timer) return;
     g.timer = setTimeout(function () {
@@ -235,53 +229,55 @@
     })();
   }
 
-  /* ── il router ────────────────────────────────────────────────────────── */
-
-  function hookRouter() {
-    var r = router();
-    if (g.hooked || !r || typeof r.afterEach !== 'function') return;
-    g.hooked = true;
-    r.afterEach(function (to, from, failure) {
-      if (failure) return;
-      if (!keepSection(to, from)) schedule();
-    });
-  }
-
-  // La piattaforma apre e chiude le sue modali riscrivendo tutta la query
-  // (`?modal=login`): la sezione andrebbe persa, e dopo il login il giocatore
-  // si ritroverebbe sulla home del gioco. Se un cambio di route sulla stessa
-  // pagina tocca `modal` e perde la sezione, la si rimette, senza ricaricare
-  // l'iframe.
-  function keepSection(to, from) {
-    if (!g.box || !g.box.isConnected || !to || !from || to.path !== from.path) return false;
-    var tq = to.query || {}, fq = from.query || {};
-    var lost = first(fq[PARAM]);
-    if (!lost || first(tq[PARAM]) || !(tq.modal || fq.modal)) return false;
-    var q = {}, k;
-    for (k in tq) if (has(tq, k)) q[k] = tq[k];
-    q[PARAM] = lost;
-    g.restoring = true;
-    navigate('replace', { query: q }).then(function () {
-      g.restoring = false;
-      schedule();
-    });
-    return true;
-  }
-
   /* ── i messaggi dell'iframe ───────────────────────────────────────────── */
 
-  // Il framehelper chiede una pagina del sito: la apre il router, non il
-  // browser. Fuori dal sito non si va.
+  // La vetrina chiede di andare da qualche parte e non si muove finché il
+  // sito non decide. Un URL esterno si apre in una scheda nuova. Un path con
+  // una pagina in PAGES apre quella pagina col router, senza la query della
+  // vetrina, dove c'è il token del giocatore. Un path senza pagina resta
+  // nella vetrina già montata.
   function go(url) {
     var u;
     try { u = new URL(url, location.href); } catch (e) { return; }
-    if (u.origin !== location.origin) return;
-    var path = u.pathname + u.search + u.hash;
-    if (router()) navigate('push', path);
-    else location.href = path;
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return;
+    if (u.origin !== location.origin) {
+      window.open(u.href, '_blank', 'noopener');
+      return;
+    }
+    var path = u.pathname.replace(/\/+$/, '') || '/';
+    var key = path.replace(/^\/vetrina(?=\/)/, '');
+    if (Object.prototype.hasOwnProperty.call(PAGES, key)) {
+      if (router()) navigate('push', PAGES[key]);
+      else location.href = PAGES[key];
+      return;
+    }
+    stay(path, u);
   }
 
-  // Il login si apre aggiungendo `modal` alla query, senza buttare la sezione.
+  // Senza una pagina del sito, l'iframe va dove sarebbe andata la vetrina
+  // da sola: i suoi link interni sono "/fr" + path, con pvd, siteId, bc,
+  // conto e token in query. Questi si rimettono dai valori della pagina,
+  // codificati, invece di fidarsi di quelli arrivati col messaggio.
+  function stay(path, u) {
+    var el = g.box && g.box.isConnected ? g.box : null;
+    var f = el && el.querySelector('iframe');
+    var V = window.VetrinaGNTN;
+    var w = f && V && V.Vetrina && wanted(el);
+    if (!w) return;
+    var q = new URLSearchParams(u.search);
+    for (var i = 0; i < SISAL_PARAMS.length; i++) q.delete(SISAL_PARAMS[i]);
+    q.set('pvd', w.pvd);
+    if (w.siteId) q.set('siteId', w.siteId);
+    if (w.background) q.set('bc', w.background);
+    if (w.conto != null) {
+      q.set('conto', w.conto);
+      q.set('token', w.token);
+    }
+    var vetrinaPath = /^\/fr(\/|$)/.test(path) ? path : '/fr' + path;
+    f.src = location.protocol + V.Vetrina.SERVICE_URL + vetrinaPath + '?' + q.toString() + u.hash;
+  }
+
+  // Il login si apre aggiungendo `modal` alla query che c'è già.
   function openLogin() {
     var q = query();
     q.modal = 'login';
@@ -321,11 +317,24 @@
   /* ── installazione, una volta per caricamento del sito ────────────────── */
 
   window.addEventListener('message', onMessage);
-  window.addEventListener('popstate', schedule);
-  new MutationObserver(function () {
+  new MutationObserver(function (records) {
     var el = document.getElementById(ID);
-    if (el !== g.box || (el && !el.querySelector('iframe'))) schedule();
-  }).observe(document.documentElement, { childList: true, subtree: true });
+    if (el !== g.box || (el && !el.querySelector('iframe'))) {
+      schedule();
+      return;
+    }
+    for (var i = 0; i < records.length; i++) {
+      if (records[i].type === 'attributes' && records[i].target === el) {
+        schedule();
+        return;
+      }
+    }
+  }).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ATTRS
+  });
   setInterval(function () {
     if (g.box && g.box.isConnected) schedule();
   }, IDENTITY_POLL);
