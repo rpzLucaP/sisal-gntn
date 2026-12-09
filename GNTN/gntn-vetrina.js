@@ -67,7 +67,7 @@
   var LIB_WAIT = 15000;
   var IDENTITY_POLL = 2000;
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
 
   var g = window.__gntnVetrina = window.__gntnVetrina || {};
 
@@ -273,16 +273,27 @@
   }
 
   // Senza la mappa di Sisal la vetrina naviga da sola, e del click arriva
-  // solo l'evento di analytics, con il link in click_detail
-  // ("/fr/superenalotto"). Se porta a un gioco con una pagina, si apre la
-  // pagina; altrimenti la vetrina va avanti da sola. In alcuni blocchi
-  // (ultima estrazione, banner) click_detail è il nome del gioco e non un
-  // link: quelli restano nella vetrina. È un messaggio di analytics, non un
-  // contratto: se Sisal lo cambia la pagina smette di cambiare, e la vetrina
-  // continua a funzionare come prima.
-  function followClick(detail) {
-    if (typeof detail !== 'string' || detail.charAt(0) !== '/') return;
-    var page = pageFor(detail.split(/[?#]/)[0].replace(/^\/fr(?=\/)/, ''));
+  // solo l'evento di analytics. Di solito il link è in click_detail
+  // ("/fr/superenalotto"); le card "Gioca anche a" non lo mandano e mettono
+  // in cta_label il fornitore della card ("eurojackpot", "vinci-casa",
+  // "si-vince-tutto", e nel codice Sisal anche "playYourDate"), che si
+  // cerca in PAGES così com'è, con i trattini al posto delle maiuscole e
+  // senza trattini. Se il gioco ha una pagina si apre la pagina, altrimenti
+  // la vetrina va avanti da sola. Nell'ultima estrazione e nei banner
+  // click_detail è il nome del gioco e non un link: quelli restano nella
+  // vetrina, come i blocchi che navigano senza mandare niente ("CASE VINTE"
+  // nell'hub). È un messaggio di analytics, non un contratto: se Sisal lo
+  // cambia la pagina smette di cambiare, e la vetrina continua a funzionare
+  // come prima.
+  function followClick(v) {
+    var detail = v.click_detail, page = null;
+    if (typeof detail === 'string' && detail.charAt(0) === '/') {
+      page = pageFor(detail.split(/[?#]/)[0].replace(/^\/fr(?=\/)/, ''));
+    } else if (detail === undefined && typeof v.cta_label === 'string' &&
+        /^[A-Za-z0-9-]+$/.test(v.cta_label)) {
+      var name = v.cta_label.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+      page = pageFor('/' + name) || pageFor('/' + name.replace(/-/g, ''));
+    }
     if (page) openPage(page);
   }
 
@@ -361,7 +372,7 @@
       try { d = JSON.parse(d); } catch (err) { return; }
       if (!d || !d.value) return;
       if (d.code === 'navigation-vetr') go(d.value);
-      else if (d.code === 'analytic-click-vetr') followClick(d.value.click_detail);
+      else if (d.code === 'analytic-click-vetr' && typeof d.value === 'object') followClick(d.value);
       return;
     }
 
