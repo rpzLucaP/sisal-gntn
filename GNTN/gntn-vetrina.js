@@ -34,10 +34,11 @@
 
   var PVD = 'RM0722';
   var ID = 'gntn-vet-container';
-  // Gli attributi che decidono che cosa mostra l'iframe.
+  // Gli attributi che decidono che cosa mostra l'iframe, e come.
   var ATTRS = [
     'data-gntn-game', 'data-gntn-section', 'data-gntn-background',
-    'data-gntn-site-id', 'data-gntn-premium', 'data-gntn-pvd'
+    'data-gntn-site-id', 'data-gntn-premium', 'data-gntn-pvd',
+    'data-gntn-min-height'
   ];
   // I messaggi dell'iframe arrivano dai domini Sisal; dal nostro solo quelli
   // del banco di prova.
@@ -157,6 +158,20 @@
     return 'HomePage';
   }
 
+  // L'altezza minima dell'iframe: un numero di pixel ("600") o una lunghezza
+  // CSS ("600px", "70vh"). La libreria non dà altezza all'iframe, che resta
+  // a 150 px finché la vetrina non manda la sua: questa tiene il posto prima,
+  // e vale anche dopo se la vetrina ne chiede meno. Senza, o se non è valida,
+  // resta il min-height della libreria.
+  function minHeightOf(el) {
+    var given = (el.getAttribute('data-gntn-min-height') || '').trim();
+    if (!given) return null;
+    var value = /^\d+(\.\d+)?$/.test(given) ? given + 'px' : given;
+    if (window.CSS && CSS.supports && CSS.supports('min-height', value)) return value;
+    warnOnce('min-height:' + given, 'altezza minima non valida, ignorata: ' + given);
+    return null;
+  }
+
   function wanted(el) {
     var V = window.VetrinaGNTN;
     var name = el.getAttribute('data-gntn-game') || 'Vetrina';
@@ -179,9 +194,11 @@
         ? colors.BackGroundLight
         : colors.BackGroundDark,
       siteId: el.getAttribute('data-gntn-site-id'),
-      premium: el.getAttribute('data-gntn-premium')
+      premium: el.getAttribute('data-gntn-premium'),
+      minHeight: minHeightOf(el)
     };
-    w.key = [name, section, w.conto, w.token, w.pvd, w.background, w.siteId, w.premium].join('|');
+    w.key = [name, section, w.conto, w.token, w.pvd, w.background, w.siteId, w.premium,
+      w.minHeight].join('|');
     return w;
   }
 
@@ -198,6 +215,9 @@
       w.siteId ? Number(w.siteId) : undefined,
       w.premium || undefined
     );
+    // Il contenitore c'è, quindi la libreria ha già aggiunto l'iframe.
+    var f = w.minHeight && el.querySelector('iframe');
+    if (f) f.style.minHeight = w.minHeight;
   }
 
   function sync() {
