@@ -79,7 +79,7 @@
   if (g.installed) {
     if (g.version !== VERSION) {
       console.warn('[gntn] è attiva la versione ' + (g.version || 'precedente') +
-        ' di gntn-vetrina.js: ricaricare la pagina per usare la ' + VERSION);
+        ' di sisal-gntn.js: ricaricare la pagina per usare la ' + VERSION);
     }
     if (g.schedule) g.schedule();
     return;

@@ -143,11 +143,11 @@
        * Fa la parte della piattaforma: un $olab finto (lo store del giocatore
        * e un router con push, replace, afterEach e currentRoute come Vue
        * Router 4), le pagine del CMS e <InjectScript>, che carica gli url del
-       * modello cms-vetrina.html. L'url di gntn-vetrina.js sulla CDN è servito
+       * modello cms-vetrina.html. L'url di sisal-gntn.js sulla CDN è servito
        * dalla copia locale.
        *
        * Le pagine del sito sono /other/sisal/<gioco>.html, una per gioco, con
-       * gli stessi nomi di PAGES in gntn-vetrina.js: ognuna è la pagina CMS
+       * gli stessi nomi di PAGES in sisal-gntn.js: ognuna è la pagina CMS
        * con il suo data-gntn-game, e il CMS la monta 50 ms dopo il cambio di
        * route, come una pagina che arriva dalla rete. Il selettore della
        * sezione cambia data-gntn-section sul contenitore montato, senza
@@ -160,10 +160,10 @@
        */
       (() => {
         const TEMPLATE = "cms-vetrina.html";
-        const LOCAL_FILE = "gntn-vetrina.js?v=" + Date.now();
+        const LOCAL_FILE = "sisal-gntn.js?v=" + Date.now();
         // Le pagine del sito finto, /other/sisal/<slug>.html: slug →
         // [data-gntn-game, data-gntn-section]. Gli slug sono quelli di PAGES
-        // in gntn-vetrina.js, così un navigation-vetr con /eurojackpot trova
+        // in sisal-gntn.js, così un navigation-vetr con /eurojackpot trova
         // la sua pagina. vetrina.html è l'hub di Sisal, utile solo qui per
         // provare i click sulle card.
         const BASE = "/other/sisal/";
@@ -322,7 +322,7 @@
         // pagina: la casella sceglie quale dei due comportamenti simulare.
         function inject() {
           for (const url of template.urls) {
-            const src = /\/gntn-vetrina\.js(\?|$)/.test(url) ? LOCAL_FILE : url;
+            const src = /\/sisal-gntn\.js(\?|$)/.test(url) ? LOCAL_FILE : url;
             if (!$("reinject").checked && document.querySelector(`script[src="${src}"]`)) continue;
             const s = document.createElement("script");
             s.src = src;
@@ -346,7 +346,7 @@
         }
 
         // Le sezioni di un gioco sono le costanti della libreria che valgono
-        // un path della vetrina, come le legge gntn-vetrina.js.
+        // un path della vetrina, come le legge sisal-gntn.js.
         function fillSections() {
           const page = pageOf(current.path);
           const game = page ? page.game : "";
