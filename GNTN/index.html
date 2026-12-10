@@ -161,8 +161,11 @@
       (() => {
         const TEMPLATE = "cms-vetrina.html";
         // I nostri script: nel modello hanno l'url della CDN, qui si prende
-        // la copia locale, sempre fresca.
-        const LOCAL_FILES = ["sisal-gntn.js", "menu-sisal.js"];
+        // la copia locale, sempre fresca. Nome del file → percorso locale.
+        const LOCAL_FILES = {
+          "sisal-gntn.js": "sisal-gntn.js",
+          "menu-sisal.js": "menu-sisal/menu-sisal.js",
+        };
         const STAMP = Date.now();
         // Le pagine del sito finto, /other/sisal/<slug>.html: slug →
         // [data-gntn-game, data-gntn-section]. Gli slug sono quelli di PAGES
@@ -326,7 +329,7 @@
         function inject() {
           for (const url of template.urls) {
             const name = (url.match(/\/([^/?]+\.js)(\?|$)/) || [])[1];
-            const src = LOCAL_FILES.includes(name) ? `${name}?v=${STAMP}` : url;
+            const src = Object.hasOwn(LOCAL_FILES, name) ? `${LOCAL_FILES[name]}?v=${STAMP}` : url;
             if (!$("reinject").checked && document.querySelector(`script[src="${src}"]`)) continue;
             const s = document.createElement("script");
             s.src = src;

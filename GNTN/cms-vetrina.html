@@ -12,8 +12,8 @@
                       dell'iframe: pixel, es. "600", o una lunghezza CSS, es. "70vh")
 
   Gli script sono tre, in qualunque ordine: la libreria Sisal, sisal-gntn.js (la vetrina) e
-  menu-sisal.js (il menu dei giochi). Il percorso dei due nostri sulla CDN è da confermare; a
-  ogni pubblicazione di uno dei due va aumentato il suo ?v=.
+  menu-sisal/menu-sisal.js (il menu dei giochi). Il percorso dei due nostri sulla CDN è da
+  confermare; a ogni pubblicazione di uno dei due va aumentato il suo ?v=.
   Produzione: https://vetrina.gntn-pgd.it/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn.js
 
   Le pagine stanno in /other/sisal/<gioco>.html: superenalotto, sivincetutto, eurojackpot,
@@ -23,8 +23,9 @@
 
   Menu dei giochi: la ul.menu-sisal qui sotto, uguale in tutte le pagine e subito sopra il
   contenitore, senza margine fra i due (la voce attiva si attacca al banner della vetrina).
-  Lo stile è in menu-sisal.css; la voce attiva la segna il router, e menu-sisal.js la
-  porta in vista quando il menu scorre di lato. Una pagina che non crei va tolta anche da qui.
+  Stile e script stanno in menu-sisal/: la voce attiva la segna il router, e menu-sisal.js
+  la porta in vista quando il menu scorre di lato. Una pagina che non crei va tolta anche
+  da qui.
 
   Navigazione: quando la vetrina chiede una pagina (navigation-vetr, es. "/superenalotto"),
   PAGES in sisal-gntn.js dice quale pagina del sito aprire. Un path che non c'è resta
