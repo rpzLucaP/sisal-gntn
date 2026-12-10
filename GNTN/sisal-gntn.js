@@ -15,6 +15,10 @@
  * `navigation-vetr`, e la vetrina aspetterebbe il sito: anche quello si
  * cerca in PAGES, e un path senza pagina si apre nell'iframe già montato.
  *
+ * Alla fine dell'animazione WinBox di una giocata SuperEnalotto la vetrina
+ * manda tipoOperazione 36: qui diventa l'evento `gntn-winbox-end` sul window,
+ * per la finestra di cross-selling che Sisal lascia al sito.
+ *
  * Il file si installa una volta per caricamento del sito, non per pagina:
  * <InjectScript> può non rieseguire uno script che è già in pagina, e la SPA
  * cambia pagina senza ricaricare. Per questo non monta la vetrina quando
@@ -68,6 +72,9 @@
   };
   var LIB_WAIT = 15000;
   var IDENTITY_POLL = 2000;
+  // L'evento sul window con cui si dice alla piattaforma che è finita
+  // l'animazione WinBox (tipoOperazione 36).
+  var WINBOX_END = 'gntn-winbox-end';
 
   var VERSION = '1.0.3';
 
@@ -376,6 +383,17 @@
     navigate('push', { query: q });
   }
 
+  // Finita l'animazione WinBox di una giocata SuperEnalotto, la vetrina
+  // manda tipoOperazione 36 (specifiche 2.6). Conferma solo la convalida: la
+  // finestra di cross-selling e i suoi redirect li lascia al sito. Qui si
+  // passa la notizia alla piattaforma con l'evento WINBOX_END sul window, col
+  // message di Sisal in `detail` (nel codice Sisal ci si legge il tipo di
+  // giocata in tipologia_giocata, tipo_giocata o event). Senza chi lo ascolta
+  // non succede niente.
+  function winboxEnd(msg) {
+    window.dispatchEvent(new CustomEvent(WINBOX_END, { detail: msg == null ? null : msg }));
+  }
+
   function onMessage(e) {
     if (e.origin !== location.origin && !TRUSTED.test(e.origin)) return;
     var d = e.data;
@@ -405,6 +423,8 @@
       window.open(msg.id_view, '_blank', 'noopener');
     } else if (op === '16' && typeof window.pushToAnalytics === 'function') {
       window.pushToAnalytics(msg, false);
+    } else if (op === '36') {
+      winboxEnd(msg);
     }
   }
 

@@ -120,6 +120,7 @@
         />
         <button id="navSend">navigation-vetr</button>
         <button id="op13">login richiesto (13)</button>
+        <button id="op36" title="il codice lo passa alla piattaforma con l'evento gntn-winbox-end">fine WinBox (36)</button>
         <button id="away">pagina senza vetrina</button>
         <label><input type="checkbox" id="reinject" /> InjectScript riesegue gli script a ogni pagina</label>      </div>
     </div>
@@ -389,6 +390,13 @@
         $("navSend").onclick = () =>
           window.postMessage(JSON.stringify({ code: "navigation-vetr", value: $("navValue").value }), location.origin);
         $("op13").onclick = () => window.postMessage({ esito: "0", tipoOperazione: "13" }, location.origin);
+        // Il message è un esempio: nel codice Sisal il tipo di giocata sta in
+        // tipologia_giocata, tipo_giocata o event.
+        $("op36").onclick = () =>
+          window.postMessage(
+            { esito: "0", tipoOperazione: "36", message: { tipologia_giocata: "schedina" } },
+            location.origin,
+          );
         $("away").onclick = () => navigate("/altra-pagina");
         $("modalLogin").onclick = () => {
           setUser($("account").value || "ACC_TEST", $("token").value || "TOKEN_TEST");
@@ -414,6 +422,9 @@
           const ok = e.origin === location.origin || TRUSTED.test(e.origin);
           log("message da " + text + (ok ? "" : "  ← il codice lo IGNORA"), ok ? "" : "warn");
         });
+
+        // Quello che la piattaforma riceverebbe alla fine dell'animazione WinBox.
+        window.addEventListener("gntn-winbox-end", (e) => log("evento gntn-winbox-end, detail " + short(e.detail)));
 
         loadTemplate()
           .then((t) => {

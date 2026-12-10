@@ -31,6 +31,11 @@
   PAGES in sisal-gntn.js dice quale pagina del sito aprire. Un path che non c'è resta
   nella vetrina già montata. Una pagina che non crei va tolta da PAGES, e sisal-gntn.js
   ripubblicato con il ?v= aumentato.
+
+  Fine WinBox: finita l'animazione di una giocata SuperEnalotto, sisal-gntn.js lancia sul
+  window l'evento "gntn-winbox-end", con in detail il message di Sisal. La finestra di
+  cross-selling e i suoi redirect sono a carico del sito (specifiche 2.6): chi la fa la apre
+  da window.addEventListener("gntn-winbox-end", function (e) { … }).
 -->
 <div class="menu-sisal-nav">
   <button class="menu-sisal__freccia menu-sisal__freccia--sx" type="button" aria-label="Scorri i giochi a sinistra" hidden></button>
