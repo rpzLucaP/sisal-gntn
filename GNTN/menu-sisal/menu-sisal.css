@@ -1,11 +1,17 @@
 /*
  * Menu dei giochi Sisal: sta sotto l'header del sito e subito sopra la
- * vetrina, nella pagina CMS di ogni gioco.
+ * vetrina, nella pagina CMS di ogni gioco (modello in cms-vetrina.html).
  *
- *   <ul class="menu-sisal">
- *     <li><router-link to="/other/sisal/superenalotto.html">SuperEnalotto</router-link></li>
- *     …
- *   </ul>
+ *   <div class="menu-sisal-nav">
+ *     <button class="menu-sisal__freccia menu-sisal__freccia--sx" type="button"
+ *       aria-label="Scorri i giochi a sinistra" hidden></button>
+ *     <ul class="menu-sisal">
+ *       <li><router-link to="/other/sisal/superenalotto.html">SuperEnalotto</router-link></li>
+ *       …
+ *     </ul>
+ *     <button class="menu-sisal__freccia menu-sisal__freccia--dx" type="button"
+ *       aria-label="Scorri i giochi a destra" hidden></button>
+ *   </div>
  *
  * La pagina attiva la segna il router: sull'<a> mette aria-current="page" e
  * la classe router-link-exact-active. Quella voce diventa una linguetta del
@@ -79,6 +85,67 @@
   right: -16px;
   margin-right: -16px;
   background: linear-gradient(to left, var(--menu-bg) 25%, transparent);
+}
+
+/* Le frecce, accanto al menu dentro .menu-sisal-nav: menu-sisal.js mostra
+   ognuna solo se da quella parte c'è ancora da scorrere, e al click fa
+   scorrere il menu. Stanno a metà della fila delle voci (il menu ha 8px di
+   padding sopra, da cui i 4px) e sopra le sfumature. */
+.menu-sisal-nav {
+  position: relative;
+}
+.menu-sisal__freccia {
+  position: absolute;
+  top: calc(50% + 4px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #e3e6ea;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #2b3642;
+  box-shadow: 0 2px 6px rgb(29 40 54 / 0.18);
+  cursor: pointer;
+  transform: translateY(-50%);
+  -webkit-tap-highlight-color: transparent;
+}
+.menu-sisal__freccia[hidden] {
+  display: none;
+}
+.menu-sisal__freccia--sx {
+  left: 4px;
+}
+.menu-sisal__freccia--dx {
+  right: 4px;
+}
+/* La punta: due bordi di un quadrato ruotato. */
+.menu-sisal__freccia::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+}
+.menu-sisal__freccia--sx::before {
+  margin-left: 3px;
+  transform: rotate(135deg);
+}
+.menu-sisal__freccia--dx::before {
+  margin-right: 3px;
+  transform: rotate(-45deg);
+}
+.menu-sisal__freccia:hover {
+  border-color: #5587c6;
+  color: #1d2836;
+}
+.menu-sisal__freccia:focus-visible {
+  outline: 2px solid #5587c6;
+  outline-offset: 2px;
 }
 
 .menu-sisal li {
