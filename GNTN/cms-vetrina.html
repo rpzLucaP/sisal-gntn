@@ -11,8 +11,9 @@
                       data-gntn-pvd (senza: RM0722), data-gntn-min-height (altezza minima
                       dell'iframe: pixel, es. "600", o una lunghezza CSS, es. "70vh")
 
-  Gli script sono due, in qualunque ordine: la libreria Sisal e sisal-gntn.js. Il percorso
-  di sisal-gntn.js sulla CDN è da confermare; a ogni sua pubblicazione va aumentato il ?v=.
+  Gli script sono tre, in qualunque ordine: la libreria Sisal, sisal-gntn.js (la vetrina) e
+  menu-sisal.js (il menu dei giochi). Il percorso dei due nostri sulla CDN è da confermare; a
+  ogni pubblicazione di uno dei due va aumentato il suo ?v=.
   Produzione: https://vetrina.gntn-pgd.it/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn.js
 
   Le pagine stanno in /other/sisal/<gioco>.html: superenalotto, sivincetutto, eurojackpot,
@@ -20,11 +21,27 @@
   data-gntn-section="GiocoGrattacieli"), vincicasa, play-your-date, super-win-for-life,
   win-for-italia-team.
 
+  Menu dei giochi: la ul.menu-sisal qui sotto, uguale in tutte le pagine e subito sopra il
+  contenitore, senza margine fra i due (la voce attiva si attacca al banner della vetrina).
+  Lo stile è in menu-sisal.css; la voce attiva la segna il router, e menu-sisal.js la
+  porta in vista quando il menu scorre di lato. Una pagina che non crei va tolta anche da qui.
+
   Navigazione: quando la vetrina chiede una pagina (navigation-vetr, es. "/superenalotto"),
   PAGES in sisal-gntn.js dice quale pagina del sito aprire. Un path che non c'è resta
   nella vetrina già montata. Una pagina che non crei va tolta da PAGES, e sisal-gntn.js
   ripubblicato con il ?v= aumentato.
 -->
+<ul class="menu-sisal">
+  <li><router-link to="/other/sisal/superenalotto.html">SuperEnalotto</router-link></li>
+  <li><router-link to="/other/sisal/sivincetutto.html">SiVinceTutto</router-link></li>
+  <li><router-link to="/other/sisal/eurojackpot.html">Eurojackpot</router-link></li>
+  <li><router-link to="/other/sisal/win-for-life.html">Win For Life Classico</router-link></li>
+  <li><router-link to="/other/sisal/win-for-life-grattacieli.html">Win For Life Grattacieli</router-link></li>
+  <li><router-link to="/other/sisal/vincicasa.html">VinciCasa</router-link></li>
+  <li><router-link to="/other/sisal/play-your-date.html">Play Your Date</router-link></li>
+  <li><router-link to="/other/sisal/super-win-for-life.html">Super Win For Life</router-link></li>
+  <li><router-link to="/other/sisal/win-for-italia-team.html">Win For Italia Team</router-link></li>
+</ul>
 <div id="gntn-vet-container" data-gntn-game="SuperEnalotto" data-gntn-section="HomePage"></div>
 
-<InjectScript :url="['https://preprod-vetrina.gntn-pgd.it/fr/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn-prep.js', 'https://cdn.octavianlab.com/v3/licensees/8/script/gntn/sisal-gntn.js?v=1']"></InjectScript>
+<InjectScript :url="['https://preprod-vetrina.gntn-pgd.it/fr/etc.clientlibs/sisal-fullresponsive/clientlibs/clientlib-gntn-prep.js', 'https://cdn.octavianlab.com/v3/licensees/8/script/gntn/sisal-gntn.js?v=1', 'https://cdn.octavianlab.com/v3/licensees/8/script/gntn/menu-sisal.js?v=1']"></InjectScript>

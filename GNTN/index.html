@@ -143,8 +143,8 @@
        * Fa la parte della piattaforma: un $olab finto (lo store del giocatore
        * e un router con push, replace, afterEach e currentRoute come Vue
        * Router 4), le pagine del CMS e <InjectScript>, che carica gli url del
-       * modello cms-vetrina.html. L'url di sisal-gntn.js sulla CDN è servito
-       * dalla copia locale.
+       * modello cms-vetrina.html. Gli url dei nostri script sulla CDN
+       * (sisal-gntn.js, menu-sisal.js) sono serviti dalle copie locali.
        *
        * Le pagine del sito sono /other/sisal/<gioco>.html, una per gioco, con
        * gli stessi nomi di PAGES in sisal-gntn.js: ognuna è la pagina CMS
@@ -160,7 +160,10 @@
        */
       (() => {
         const TEMPLATE = "cms-vetrina.html";
-        const LOCAL_FILE = "sisal-gntn.js?v=" + Date.now();
+        // I nostri script: nel modello hanno l'url della CDN, qui si prende
+        // la copia locale, sempre fresca.
+        const LOCAL_FILES = ["sisal-gntn.js", "menu-sisal.js"];
+        const STAMP = Date.now();
         // Le pagine del sito finto, /other/sisal/<slug>.html: slug →
         // [data-gntn-game, data-gntn-section]. Gli slug sono quelli di PAGES
         // in sisal-gntn.js, così un navigation-vetr con /eurojackpot trova
@@ -322,7 +325,8 @@
         // pagina: la casella sceglie quale dei due comportamenti simulare.
         function inject() {
           for (const url of template.urls) {
-            const src = /\/sisal-gntn\.js(\?|$)/.test(url) ? LOCAL_FILE : url;
+            const name = (url.match(/\/([^/?]+\.js)(\?|$)/) || [])[1];
+            const src = LOCAL_FILES.includes(name) ? `${name}?v=${STAMP}` : url;
             if (!$("reinject").checked && document.querySelector(`script[src="${src}"]`)) continue;
             const s = document.createElement("script");
             s.src = src;
