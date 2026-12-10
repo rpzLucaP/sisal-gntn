@@ -1,0 +1,261 @@
+/*
+ * Menu dei giochi Sisal: sta sotto l'header del sito e subito sopra la
+ * vetrina, nella pagina CMS di ogni gioco.
+ *
+ *   <ul class="menu-sisal">
+ *     <li><router-link to="/other/sisal/superenalotto.html">SuperEnalotto</router-link></li>
+ *     …
+ *   </ul>
+ *
+ * La pagina attiva la segna il router: sull'<a> mette aria-current="page" e
+ * la classe router-link-exact-active. Quella voce diventa una linguetta del
+ * colore del banner del gioco, attaccata al banner della vetrina che sta
+ * subito sotto; la riga in alto ha il colore del blocco dell'estrazione, a
+ * destra nel banner. Per questo il menu va messo senza margine sopra il
+ * contenitore della vetrina.
+ *
+ * I colori dei giochi sono quelli dei banner Sisal (data-background-color e
+ * data-background-extraction-color di .simple-banner nelle pagine della
+ * vetrina): cambiando uno di quelli va cambiato anche qui. Il resto riprende
+ * l'header fastbet: fondo #2B3642, voce attiva #1D2836, blu #5587C6. Il
+ * gioco si riconosce dalla fine dell'href, quindi vale anche con il router
+ * in modalità hash.
+ */
+.menu-sisal {
+  --menu-bg: #ffffff;
+  --menu-fg: #2b3642;
+  --menu-fg-hover: #1d2836;
+  --menu-line: #e3e6ea;
+  --menu-focus: #5587c6;
+  /* Per gioco: fondo e testo della linguetta, riga in alto, barretta dell'hover. */
+  --g-bg: #5587c6;
+  --g-fg: #ffffff;
+  --g-accent: #2b3642;
+  --g-hover: #5587c6;
+
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0;
+  /* Il CSS del sito azzera il padding di ogni ul con !important. */
+  padding: 8px 16px 0 !important;
+  list-style: none;
+  background: var(--menu-bg);
+  /* La linea in fondo: la linguetta attiva ci passa sopra e la interrompe. */
+  box-shadow: inset 0 -1px 0 var(--menu-line);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* Una voce raggiunta col tab o portata in vista non finisce sotto le
+     sfumature. */
+  scroll-padding-inline: 40px;
+  scrollbar-width: none;
+}
+.menu-sisal::-webkit-scrollbar {
+  display: none;
+}
+
+/* Le sfumature ai lati, che dicono che c'è altro da scorrere. Sono sticky:
+   restano sul bordo finché da quella parte c'è ancora qualcosa, e alla fine
+   tornano al loro posto, prima della prima voce o dopo l'ultima, dove
+   coprono solo il bianco. Se le voci ci stanno tutte non si vedono.
+   Lo sticky si ferma al bordo del contenuto, 16px dentro il padding: i -16px
+   lo portano al bordo della striscia, altrimenti nel padding il testo
+   resterebbe pieno. */
+.menu-sisal::before,
+.menu-sisal::after {
+  content: "";
+  position: sticky;
+  z-index: 1;
+  flex: 0 0 40px;
+  pointer-events: none;
+}
+.menu-sisal::before {
+  left: -16px;
+  margin-left: -16px;
+  background: linear-gradient(to right, var(--menu-bg) 25%, transparent);
+}
+.menu-sisal::after {
+  right: -16px;
+  margin-right: -16px;
+  background: linear-gradient(to left, var(--menu-bg) 25%, transparent);
+}
+
+.menu-sisal li {
+  flex: none;
+  margin: 0;
+  padding: 0;
+}
+/* Centrato quando ci sta; quando non ci sta i margini auto valgono zero e
+   la prima voce non viene tagliata, come farebbe justify-content: center. */
+.menu-sisal li:first-child {
+  margin-left: auto;
+}
+.menu-sisal li:last-child {
+  margin-right: auto;
+}
+
+.menu-sisal a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px 10px 0 0;
+  color: var(--menu-fg);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+/* La barretta dell'hover, nel colore del gioco. */
+.menu-sisal a::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--g-hover);
+  transform: scaleX(0);
+  transition: transform 0.15s ease;
+}
+.menu-sisal a:hover,
+.menu-sisal a:focus-visible {
+  color: var(--menu-fg-hover);
+  text-decoration: none;
+}
+.menu-sisal a:hover::after,
+.menu-sisal a:focus-visible::after {
+  transform: scaleX(1);
+}
+.menu-sisal a:focus-visible {
+  outline: 2px solid var(--menu-focus);
+  outline-offset: -2px;
+}
+
+/* La pagina attiva. */
+.menu-sisal a[aria-current="page"],
+.menu-sisal a.router-link-exact-active {
+  background: var(--g-bg);
+  color: var(--g-fg);
+  box-shadow: inset 0 3px 0 var(--g-accent);
+}
+.menu-sisal a[aria-current="page"]::after,
+.menu-sisal a.router-link-exact-active::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-sisal a,
+  .menu-sisal a::after {
+    transition: none;
+  }
+}
+
+/* I giochi. */
+.menu-sisal a[href$="/superenalotto.html"] {
+  --g-bg: #44a038;
+  --g-accent: #00653b;
+  --g-hover: #44a038;
+}
+.menu-sisal a[href$="/sivincetutto.html"] {
+  --g-bg: #ef3f44;
+  --g-accent: #f27c30;
+  --g-hover: #ef3f44;
+}
+.menu-sisal a[href$="/eurojackpot.html"] {
+  --g-bg: #001f3f;
+  --g-accent: #3a9ed2;
+  --g-hover: #3a9ed2;
+}
+/* Nel CMS la pagina del Classico è win-for-life.html. */
+.menu-sisal a[href$="/win-for-life-classico.html"],
+.menu-sisal a[href$="/win-for-life.html"] {
+  --g-bg: #f0f0f0;
+  --g-fg: #1d2836;
+  --g-accent: #008752;
+  --g-hover: #008752;
+}
+.menu-sisal a[href$="/win-for-life-grattacieli.html"] {
+  --g-bg: #f0f0f0;
+  --g-fg: #1d2836;
+  --g-accent: #fe8c2f;
+  --g-hover: #fe8c2f;
+}
+.menu-sisal a[href$="/vincicasa.html"] {
+  --g-bg: #18abc4;
+  --g-fg: #1d2836;
+  --g-accent: #6c3540;
+  --g-hover: #18abc4;
+}
+.menu-sisal a[href$="/play-your-date.html"] {
+  --g-bg: #24338a;
+  --g-accent: #009d9a;
+  --g-hover: #009d9a;
+}
+.menu-sisal a[href$="/super-win-for-life.html"] {
+  --g-bg: #008540;
+  --g-accent: #00653b;
+  --g-hover: #008540;
+}
+.menu-sisal a[href$="/win-for-italia-team.html"] {
+  --g-bg: #006db5;
+  --g-accent: #1c2948;
+  --g-hover: #006db5;
+}
+
+/*
+ * Con i loghi, se ci saranno: il logo prima del nome, dentro il
+ * router-link.
+ *
+ *   <router-link to="/other/sisal/superenalotto.html">
+ *     <img class="menu-sisal__logo" src="…/superenalotto.svg" alt="">
+ *     <span class="menu-sisal__nome">SuperEnalotto</span>
+ *   </router-link>
+ *
+ * Con la classe menu-sisal--loghi sulla <ul> resta solo il logo (il nome lo
+ * leggono gli screen reader), spento finché la voce non è attiva o sotto il
+ * mouse.
+ */
+.menu-sisal__logo {
+  display: block;
+  width: auto;
+  height: 22px;
+}
+.menu-sisal--loghi a {
+  height: 48px;
+  padding: 0 14px;
+}
+.menu-sisal--loghi .menu-sisal__logo {
+  height: 28px;
+  filter: grayscale(1);
+  opacity: 0.7;
+  transition:
+    filter 0.15s ease,
+    opacity 0.15s ease;
+}
+.menu-sisal--loghi a:hover .menu-sisal__logo,
+.menu-sisal--loghi a:focus-visible .menu-sisal__logo,
+.menu-sisal--loghi a[aria-current="page"] .menu-sisal__logo,
+.menu-sisal--loghi a.router-link-exact-active .menu-sisal__logo {
+  filter: none;
+  opacity: 1;
+}
+.menu-sisal--loghi .menu-sisal__nome {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
