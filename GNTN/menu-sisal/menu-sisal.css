@@ -39,6 +39,10 @@
   --g-accent: #2b3642;
   --g-hover: #5587c6;
 
+  /* La larghezza del menu è quella dell'iframe della vetrina, che sta nella
+     stessa colonna: decide se il banner è quello mobile (vedi in fondo ai
+     giochi). */
+  container-type: inline-size;
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
@@ -279,6 +283,21 @@
   --g-bg: #006db5;
   --g-accent: #1c2948;
   --g-hover: #006db5;
+}
+
+/* Sotto i 768px la vetrina mostra il banner mobile (Sisal: .brand-banner
+   .background-mobile, @media max-width 767px), che per due giochi ha un
+   altro colore (p.background-mobile nelle pagine della vetrina). Conta la
+   larghezza dell'iframe, non della finestra, e l'iframe è largo quanto il
+   menu: per questo è una container query. Che però misura il menu senza i
+   16 + 16px di padding: menu sotto i 768px vuol dire contenuto sotto i 736. */
+@container (width < 736px) {
+  .menu-sisal a[href$="/eurojackpot.html"] {
+    --g-bg: #09264e;
+  }
+  .menu-sisal a[href$="/super-win-for-life.html"] {
+    --g-bg: #44a038;
+  }
 }
 
 /*
