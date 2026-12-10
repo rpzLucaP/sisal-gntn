@@ -257,12 +257,6 @@
   --g-accent: #008752;
   --g-hover: #008752;
 }
-.menu-sisal a[href$="/win-for-life-grattacieli.html"] {
-  --g-bg: #f0f0f0;
-  --g-fg: #1d2836;
-  --g-accent: #fe8c2f;
-  --g-hover: #fe8c2f;
-}
 .menu-sisal a[href$="/vincicasa.html"] {
   --g-bg: #18abc4;
   --g-fg: #1d2836;

@@ -55,12 +55,12 @@
   // qui vale per tutte e due), la pagina è l'URL sul sito. Una voce senza
   // pagina va tolta: il suo path resta nella vetrina. Il Classico di Win for
   // Life nella vetrina è win-for-life-classico, sul CMS win-for-life.html.
+  // Grattacieli non c'è più: Sisal l'ha tolto (specifiche 2.8).
   var PAGES = {
     '/superenalotto': '/other/sisal/superenalotto.html',
     '/sivincetutto': '/other/sisal/sivincetutto.html',
     '/eurojackpot': '/other/sisal/eurojackpot.html',
     '/win-for-life-classico': '/other/sisal/win-for-life.html',
-    '/win-for-life-grattacieli': '/other/sisal/win-for-life-grattacieli.html',
     '/vincicasa': '/other/sisal/vincicasa.html',
     '/play-your-date': '/other/sisal/play-your-date.html',
     '/super-win-for-life': '/other/sisal/super-win-for-life.html',
@@ -69,7 +69,7 @@
   var LIB_WAIT = 15000;
   var IDENTITY_POLL = 2000;
 
-  var VERSION = '1.0.2';
+  var VERSION = '1.0.3';
 
   var g = window.__gntnVetrina = window.__gntnVetrina || {};
 
