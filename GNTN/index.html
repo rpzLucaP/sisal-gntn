@@ -105,7 +105,8 @@
       <div>
         <b>Giocatore</b>
         <input id="account" placeholder="accountCode" size="10" />
-        <input id="token" placeholder="token" size="14" />
+        <input id="idAccount" placeholder="idAccount" size="6" title="userId per POST session" />
+        <input id="token" placeholder="token piattaforma" size="14" title="basta che ci sia: il token per Sisal lo dà POST session" />
         <button id="login">Login</button>
         <button id="logout">Logout</button>
         <span id="who">sloggato</span>
@@ -270,11 +271,11 @@
           },
         };
 
-        function setUser(account, token) {
+        function setUser(account, idAccount, token) {
           const u = window.$olab.user;
           u.isAuthenticated = u.isLogged = !!token;
           u.token = token || null;
-          u.authInfo = token ? { account: { accountCode: account } } : null;
+          u.authInfo = token ? { account: { accountCode: account, idAccount: idAccount } } : null;
           $("who").textContent = token ? "loggato: " + account : "sloggato";
           log(token ? `login ${account} / ${token}: la vetrina si riapre entro 2 s` : "logout: la vetrina torna pubblica entro 2 s");
         }
@@ -385,8 +386,10 @@
         };
         $("back").onclick = () => history.back();
         $("forward").onclick = () => history.forward();
-        $("login").onclick = () => setUser($("account").value || "ACC_TEST", $("token").value || "TOKEN_TEST");
-        $("logout").onclick = () => setUser(null, null);
+        const login = () =>
+          setUser($("account").value || "ACC_TEST", $("idAccount").value || "1", $("token").value || "TOKEN_TEST");
+        $("login").onclick = login;
+        $("logout").onclick = () => setUser(null, null, null);
         $("navSend").onclick = () =>
           window.postMessage(JSON.stringify({ code: "navigation-vetr", value: $("navValue").value }), location.origin);
         $("op13").onclick = () => window.postMessage({ esito: "0", tipoOperazione: "13" }, location.origin);
@@ -399,7 +402,7 @@
           );
         $("away").onclick = () => navigate("/altra-pagina");
         $("modalLogin").onclick = () => {
-          setUser($("account").value || "ACC_TEST", $("token").value || "TOKEN_TEST");
+          login();
           navigate({ query: {} });
         };
         $("modalClose").onclick = () => navigate({ query: {} });

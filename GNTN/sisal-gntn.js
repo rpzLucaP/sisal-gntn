@@ -19,6 +19,14 @@
  * manda tipoOperazione 36: qui diventa l'evento `gntn-winbox-end` sul window,
  * per la finestra di cross-selling che Sisal lascia al sito.
  *
+ * Conto e token del giocatore: il conto è l'accountCode della piattaforma, il
+ * token non è quello della piattaforma ma la sessione di gioco che apre il
+ * nostro servizio di integrazione con Sisal, all'indirizzo API o a quello
+ * del contenitore (data-gntn-api): POST session, con userId = idAccount e
+ * l'accountCode. Se ne apre una per login, e si chiude (POST
+ * session/logout) quando il giocatore esce, scade o cambia. Finché si apre la
+ * vetrina aspetta; se non si apre è pubblica, e si riprova dopo un po'.
+ *
  * Il file si installa una volta per caricamento del sito, non per pagina:
  * <InjectScript> può non rieseguire uno script che è già in pagina, e la SPA
  * cambia pagina senza ricaricare. Per questo non monta la vetrina quando
@@ -37,12 +45,17 @@
   'use strict';
 
   var PVD = 'RM0722';
+  // Il servizio che apre e chiude la sessione di gioco: il suo sessionId è il
+  // token che va alla vetrina. Da impostare con l'indirizzo https definitivo
+  // ('https://<host>/api/v1/'); il contenitore lo cambia con data-gntn-api.
+  // Vuoto, e senza l'attributo, la vetrina è sempre pubblica.
+  var API = '';
   var ID = 'gntn-vet-container';
   // Gli attributi che decidono che cosa mostra l'iframe, e come.
   var ATTRS = [
     'data-gntn-game', 'data-gntn-section', 'data-gntn-background',
     'data-gntn-site-id', 'data-gntn-premium', 'data-gntn-pvd',
-    'data-gntn-min-height'
+    'data-gntn-min-height', 'data-gntn-api'
   ];
   // I messaggi dell'iframe arrivano dai domini Sisal; dal nostro solo quelli
   // del banco di prova.
@@ -72,11 +85,15 @@
   };
   var LIB_WAIT = 15000;
   var IDENTITY_POLL = 2000;
+  // La sessione di gioco: quanto si aspetta il servizio e, dopo un errore,
+  // quanto prima di riprovare (intanto la vetrina è pubblica).
+  var SESSION_TIMEOUT = 10000;
+  var SESSION_RETRY = 30000;
   // L'evento sul window con cui si dice alla piattaforma che è finita
   // l'animazione WinBox (tipoOperazione 36).
   var WINBOX_END = 'gntn-winbox-end';
 
-  var VERSION = '1.0.3';
+  var VERSION = '1.0.5';
 
   var g = window.__gntnVetrina = window.__gntnVetrina || {};
 
@@ -139,14 +156,128 @@
     Promise.resolve(r[method](to)).catch(function () {});
   }
 
-  // Conto e token solo con una sessione viva: senza, la vetrina è pubblica.
-  // `isTimedOut` vale come sloggato: il token c'è ancora, la sessione no.
-  function player() {
+  /* ── il giocatore e la sessione di gioco ──────────────────────────────── */
+
+  // Il giocatore della piattaforma, solo con una sessione viva: `isTimedOut`
+  // vale come sloggato (il token c'è ancora, la sessione no). La chiave è il
+  // giocatore e non il token della piattaforma: se la piattaforma lo rinnova
+  // la sessione di gioco resta, e la vetrina non si ricarica a metà giocata.
+  function identity() {
     var u = window.$olab && window.$olab.user;
     var acc = u && u.authInfo && u.authInfo.account;
     var live = u && (u.isAuthenticated || u.isLogged) && !u.isTimedOut;
-    if (!live || !u.token || !acc || !acc.accountCode) return { conto: null, token: null };
-    return { conto: String(acc.accountCode), token: String(u.token) };
+    if (!live || !u.token || !acc || !acc.accountCode ||
+        acc.idAccount == null || acc.idAccount === '') return null;
+    return {
+      key: [acc.idAccount, acc.accountCode].join('|'),
+      userId: acc.idAccount,
+      accountCode: String(acc.accountCode)
+    };
+  }
+
+  // L'indirizzo del servizio della sessione di gioco: quello del contenitore
+  // (data-gntn-api) o API, sempre https e con la barra finale, perché i path
+  // si aggiungono in coda. Senza nessuno dei due la vetrina è pubblica, e con
+  // un giocatore loggato lo si dice.
+  function apiOf(el) {
+    var given = (el.getAttribute('data-gntn-api') || '').trim() || API;
+    if (!given) {
+      if (identity()) warnOnce('api', 'manca l\'indirizzo del servizio della sessione di gioco (API in sisal-gntn.js): la vetrina resta pubblica');
+      return null;
+    }
+    var u = null;
+    try { u = new URL(given); } catch (e) {}
+    if (u && u.protocol === 'https:') return u.href.replace(/\/?$/, '/');
+    warnOnce('api:' + given, 'indirizzo del servizio di sessione non valido: ' + given);
+    return null;
+  }
+
+  // Una POST JSON al servizio, con un tempo massimo. Un esito che non è 2xx
+  // diventa un errore col message del servizio, se c'è.
+  function post(url, body) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, SESSION_TIMEOUT) : 0;
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: ctl ? ctl.signal : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (b) {
+        if (!r.ok) throw new Error((b && b.message) || 'HTTP ' + r.status);
+        return b;
+      });
+    }).then(function (b) {
+      clearTimeout(timer);
+      return b;
+    }, function (e) {
+      clearTimeout(timer);
+      throw e;
+    });
+  }
+
+  // POST session con userId = idAccount e il conto: risponde
+  // { data: { sessionId } }, e il sessionId è il token per Sisal. Se intanto
+  // il giocatore è cambiato, la sessione appena aperta si richiude subito.
+  function openSession(s) {
+    s.pending = true;
+    post(s.api + 'session', { userId: s.userId, accountCode: s.accountCode })
+      .then(function (b) {
+        var id = b && b.data && b.data.sessionId;
+        if (!id) throw new Error('risposta senza sessionId');
+        s.token = String(id);
+      })
+      .catch(function (e) {
+        s.failedAt = Date.now();
+        console.warn('[gntn] sessione di gioco non aperta, la vetrina resta pubblica: ' + e.message);
+      })
+      .then(function () {
+        s.pending = false;
+        if (g.session === s) schedule();
+        else closeSession(s);
+      });
+  }
+
+  // POST session/logout. Il servizio risponde allo stesso modo che la
+  // sessione ci sia o no, e un errore non cambia niente per la pagina.
+  function closeSession(s) {
+    if (!s.token) return;
+    var token = s.token;
+    s.token = null;
+    post(s.api + 'session/logout', { accountCode: s.accountCode, token: token })
+      .catch(function (e) { console.warn('[gntn] sessione di gioco non chiusa: ' + e.message); });
+  }
+
+  // La sessione di gioco del giocatore di adesso. Se il giocatore è uscito,
+  // scaduto o cambiato, o è cambiato il servizio, quella di prima si chiude;
+  // se non c'è se ne apre una, ma dopo un errore solo passato SESSION_RETRY.
+  // Senza `api` (nessun contenitore) si guarda solo se chiudere.
+  function currentSession(api) {
+    var who = identity();
+    var s = g.session;
+    if (s && (!who || s.key !== who.key || (api && s.api !== api))) {
+      closeSession(s);
+      s = g.session = null;
+    }
+    if (!who || !api) return null;
+    if (!s) {
+      s = g.session = {
+        key: who.key, api: api, userId: who.userId, accountCode: who.accountCode,
+        token: null, pending: false, failedAt: 0
+      };
+    }
+    if (!s.token && !s.pending && Date.now() - s.failedAt >= SESSION_RETRY) openSession(s);
+    return s;
+  }
+
+  // Conto e token per la vetrina: con la sessione di gioco aperta il conto e
+  // il suo sessionId, senza nulli e la vetrina è pubblica. `pending`: la
+  // sessione si sta aprendo, e la vetrina aspetta invece di mostrarsi
+  // pubblica per un attimo.
+  function player(api) {
+    var s = currentSession(api);
+    if (s && s.token) return { conto: s.accountCode, token: s.token };
+    return { conto: null, token: null, pending: !!(s && s.pending) };
   }
 
   /* ── che cosa mostrare ────────────────────────────────────────────────── */
@@ -189,9 +320,10 @@
       warnOnce('game:' + name, 'gioco sconosciuto: ' + name);
       return null;
     }
+    var p = player(apiOf(el));
+    if (p.pending) return { pending: true };
     var section = sectionOf(Game, el);
     var colors = V.Vetrina || {};
-    var p = player();
     var w = {
       Game: Game,
       conto: p.conto,
@@ -232,14 +364,17 @@
     var el = document.getElementById(ID);
     if (!el) {
       g.box = null;
+      currentSession(null);
       return;
     }
     if (!window.VetrinaGNTN) {
       waitLib();
       return;
     }
+    // Con la sessione che si sta aprendo l'iframe resta com'è: si rifà
+    // quando arriva il token.
     var w = wanted(el);
-    if (!w) return;
+    if (!w || w.pending) return;
     if (el === g.box && w.key === g.key && el.querySelector('iframe')) return;
     render(el, w);
   }
@@ -362,7 +497,7 @@
     var f = el && el.querySelector('iframe');
     var V = window.VetrinaGNTN;
     var w = f && V && V.Vetrina && wanted(el);
-    if (!w) return;
+    if (!w || w.pending) return;
     var q = new URLSearchParams(u.search);
     for (var i = 0; i < SISAL_PARAMS.length; i++) q.delete(SISAL_PARAMS[i]);
     q.set('pvd', w.pvd);
@@ -449,8 +584,10 @@
     attributes: true,
     attributeFilter: ATTRS
   });
+  // Il controllo dell'identità gira con una vetrina in pagina, o con una
+  // sessione di gioco aperta: un logout altrove la deve chiudere lo stesso.
   setInterval(function () {
-    if (g.box && g.box.isConnected) schedule();
+    if ((g.box && g.box.isConnected) || g.session) schedule();
   }, IDENTITY_POLL);
   schedule();
 })();
