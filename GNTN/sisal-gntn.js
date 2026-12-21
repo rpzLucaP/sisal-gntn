@@ -23,7 +23,8 @@
  * token non è quello della piattaforma ma la sessione di gioco che apre il
  * nostro servizio di integrazione con Sisal, all'indirizzo API o a quello
  * del contenitore (data-gntn-api): POST session, con userId = idAccount e
- * l'accountCode. Se ne apre una per login, e si chiude (POST
+ * l'accountCode nel body e il token della piattaforma ($olab.user.token) in
+ * Authorization: Bearer. Se ne apre una per login, e si chiude (POST
  * session/logout) quando il giocatore esce, scade o cambia. Finché si apre la
  * vetrina aspetta; se non si apre è pubblica, e si riprova dopo un po'.
  *
@@ -46,10 +47,10 @@
 
   var PVD = 'RM0722';
   // Il servizio che apre e chiude la sessione di gioco: il suo sessionId è il
-  // token che va alla vetrina. Da impostare con l'indirizzo https definitivo
-  // ('https://<host>/api/v1/'); il contenitore lo cambia con data-gntn-api.
-  // Vuoto, e senza l'attributo, la vetrina è sempre pubblica.
-  var API = '';
+  // token che va alla vetrina: il gateway pubblico ('https://<host>/api/v1/');
+  // il contenitore lo cambia con data-gntn-api. Vuoto, e senza l'attributo,
+  // la vetrina sarebbe sempre pubblica.
+  var API = 'https://ca-api-sisal-gateway.bravestone-02de204e.italynorth.azurecontainerapps.io/api/v1/';
   var ID = 'gntn-vet-container';
   // Gli attributi che decidono che cosa mostra l'iframe, e come.
   var ATTRS = [
@@ -93,7 +94,7 @@
   // l'animazione WinBox (tipoOperazione 36).
   var WINBOX_END = 'gntn-winbox-end';
 
-  var VERSION = '1.0.5';
+  var VERSION = '1.0.6';
 
   var g = window.__gntnVetrina = window.__gntnVetrina || {};
 
@@ -162,16 +163,21 @@
   // vale come sloggato (il token c'è ancora, la sessione no). La chiave è il
   // giocatore e non il token della piattaforma: se la piattaforma lo rinnova
   // la sessione di gioco resta, e la vetrina non si ricarica a metà giocata.
+  // `token` e' quello della piattaforma: serve solo per aprire la sessione.
   function identity() {
     var u = window.$olab && window.$olab.user;
     var acc = u && u.authInfo && u.authInfo.account;
     var live = u && (u.isAuthenticated || u.isLogged) && !u.isTimedOut;
     if (!live || !u.token || !acc || !acc.accountCode ||
         acc.idAccount == null || acc.idAccount === '') return null;
+    // Il servizio vuole userId numerico: "123" diventa 123.
+    var id = acc.idAccount;
+    if (typeof id === 'string' && /^\d+$/.test(id)) id = Number(id);
     return {
       key: [acc.idAccount, acc.accountCode].join('|'),
-      userId: acc.idAccount,
-      accountCode: String(acc.accountCode)
+      userId: id,
+      accountCode: String(acc.accountCode),
+      token: String(u.token)
     };
   }
 
@@ -194,12 +200,15 @@
 
   // Una POST JSON al servizio, con un tempo massimo. Un esito che non è 2xx
   // diventa un errore col message del servizio, se c'è.
-  function post(url, body) {
+  // Con `bearer` la richiesta porta Authorization: Bearer <bearer>.
+  function post(url, body, bearer) {
     var ctl = window.AbortController ? new AbortController() : null;
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, SESSION_TIMEOUT) : 0;
+    var headers = { 'Content-Type': 'application/json' };
+    if (bearer) headers.Authorization = 'Bearer ' + bearer;
     return fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: headers,
       body: JSON.stringify(body),
       signal: ctl ? ctl.signal : undefined
     }).then(function (r) {
@@ -216,12 +225,16 @@
     });
   }
 
-  // POST session con userId = idAccount e il conto: risponde
-  // { data: { sessionId } }, e il sessionId è il token per Sisal. Se intanto
-  // il giocatore è cambiato, la sessione appena aperta si richiude subito.
+  // POST session con userId = idAccount e il conto, e il token della
+  // piattaforma in Authorization (letto adesso, perche' la piattaforma puo'
+  // averlo rinnovato): risponde { data: { sessionId } }, e il sessionId e' il
+  // token per Sisal. Se intanto il giocatore e' cambiato, la sessione appena
+  // aperta si richiude subito.
   function openSession(s) {
+    var who = identity();
+    if (!who || who.key !== s.key) return;
     s.pending = true;
-    post(s.api + 'session', { userId: s.userId, accountCode: s.accountCode })
+    post(s.api + 'session', { userId: s.userId, accountCode: s.accountCode }, who.token)
       .then(function (b) {
         var id = b && b.data && b.data.sessionId;
         if (!id) throw new Error('risposta senza sessionId');
